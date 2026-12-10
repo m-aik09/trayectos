@@ -1,0 +1,79 @@
+#!/bin/sh
+# pre-commit: bloquea commits que contengan secretos (claves de API, tokens, llaves privadas).
+#
+# - Si gitleaks está instalado, lo usa (detección completa, config en .gitleaks.toml).
+# - Si no, hace una revisión de respaldo con los patrones de los servicios que usa Sentinel
+#   (Supabase, Twilio, Resend, AWS, GitHub, Google, Anthropic/OpenAI, JWT, llaves privadas).
+#
+# Instalar en un clon nuevo:  npm run hooks:instalar
+# Falso positivo (solo si estás SEGURO):  git commit --no-verify
+set -u
+
+rojo() { printf '\033[31m%s\033[0m\n' "$1"; }
+amarillo() { printf '\033[33m%s\033[0m\n' "$1"; }
+
+# 1) Archivos que nunca deben subirse, aunque se fuercen con `git add -f`.
+prohibidos=$(git diff --cached --name-only --diff-filter=ACMR | grep -E \
+  '(^|/)\.env($|\.)|(^|/)secrets[^/]*$|\.(pem|key|p8|p12|pfx|keystore|jks)$|(^|/)id_(rsa|ed25519|ecdsa)[^/]*$|(^|/)google-services\.json$|(^|/)GoogleService-Info\.plist$' \
+  | grep -vE '(^|/)\.env\.example$' || true)
+if [ -n "$prohibidos" ]; then
+  rojo "✖ Commit bloqueado: archivos que no deben subirse al repositorio:"
+  printf '    %s\n' $prohibidos
+  echo "  Quítalos con: git restore --staged <archivo>"
+  exit 1
+fi
+
+# 2) gitleaks, si está disponible.
+if command -v gitleaks >/dev/null 2>&1; then
+  if gitleaks git --help >/dev/null 2>&1; then
+    gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml
+  else
+    gitleaks protect --staged --redact --no-banner --config .gitleaks.toml
+  fi
+  estado=$?
+  if [ $estado -ne 0 ]; then
+    rojo "✖ Commit bloqueado por gitleaks: hay un posible secreto en los cambios."
+    echo "  Saca el secreto del archivo (va en Supabase Secrets o en una variable de entorno)."
+    echo "  Si ya se subió alguna vez: revócalo y crea uno nuevo."
+  fi
+  exit $estado
+fi
+
+# 3) Respaldo sin gitleaks: revisa solo las líneas AÑADIDAS en el commit.
+amarillo "⚠ gitleaks no está instalado; uso la revisión de respaldo (winget install --id Gitleaks.Gitleaks -e)."
+
+patrones='AKIA[0-9A-Z]{16}'
+patrones="$patrones|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{50,}"
+patrones="$patrones|sbp_[a-f0-9]{40}"
+patrones="$patrones|sk-ant-[A-Za-z0-9_-]{20,}|sk-(proj-)?[A-Za-z0-9_-]{32,}"
+patrones="$patrones|re_[A-Za-z0-9]{8,}_[A-Za-z0-9]{8,}"
+patrones="$patrones|SK[0-9a-f]{32}"
+patrones="$patrones|AIza[0-9A-Za-z_-]{35}"
+patrones="$patrones|xox[abprs]-[A-Za-z0-9-]{10,}"
+patrones="$patrones|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"
+patrones="$patrones|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+generico='(password|passwd|secret|token|api[_-]?key|auth[_-]?token|access[_-]?key)[A-Za-z0-9_]*["'"'"']?[[:space:]]*[:=][[:space:]]*["'"'"'][^"'"'"'[:space:]]{16,}["'"'"']'
+
+# Los propios escáneres y agentes de seguridad describen patrones: se excluyen.
+anadidas=$(git diff --cached -U0 --diff-filter=ACMR -- . \
+  ':(exclude).githooks/pre-commit' ':(exclude)scripts/security/*' ':(exclude).claude/agents/*' \
+  ':(exclude).gitleaks.toml' ':(exclude)package-lock.json' \
+  | awk '/^\+\+\+ b\//{f=substr($0,7)} /^\+[^+]/{print f": "substr($0,2)}')
+hallazgos=$(
+  printf '%s\n' "$anadidas" | grep -E -e "$patrones" || true
+  printf '%s\n' "$anadidas" | grep -Ei -e "$generico" || true
+)
+
+if [ -n "$hallazgos" ]; then
+  rojo "✖ Commit bloqueado: posible secreto en los cambios:"
+  # Muestra archivo y contexto, con las cadenas largas ocultas (no imprime el secreto).
+  printf '%s\n' "$hallazgos" | sort -u | awk '{
+    i = index($0, ": "); archivo = substr($0, 1, i + 1); linea = substr($0, i + 2)
+    gsub(/[A-Za-z0-9_.+\/=-][A-Za-z0-9_.+\/=-][A-Za-z0-9_.+\/=-][A-Za-z0-9_.+\/=-][A-Za-z0-9_.+\/=-][A-Za-z0-9_.+\/=-][A-Za-z0-9_.+\/=-][A-Za-z0-9_.+\/=-][A-Za-z0-9_.+\/=-][A-Za-z0-9_.+\/=-][A-Za-z0-9_.+\/=-][A-Za-z0-9_.+\/=-]+/, "[OCULTO]", linea)
+    print "    " archivo substr(linea, 1, 80)
+  }'
+  echo "  Saca el secreto del archivo (va en Supabase Secrets o en una variable de entorno)."
+  echo "  Si ya se subió alguna vez: revócalo y crea uno nuevo."
+  exit 1
+fi
+exit 0

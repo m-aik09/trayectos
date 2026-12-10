@@ -6,3 +6,7 @@ dev-dist
 datos/
 # Configuración local de Claude Code
 .claude/
+# Variables de entorno y claves: nunca se suben (la plantilla .env.example sí)
+.env
+.env.*
+!.env.example

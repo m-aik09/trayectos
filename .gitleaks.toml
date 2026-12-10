@@ -1,0 +1,16 @@
+# Configuración de gitleaks (la usan el hook .githooks/pre-commit y, más adelante, la CI).
+# Parte de las reglas por defecto de gitleaks y solo añade excepciones conocidas.
+
+title = "Sentinel"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Archivos que describen patrones de secretos, no secretos reales"
+paths = [
+  '''^\.githooks/pre-commit$''',
+  '''^package-lock\.json$''',
+]
+# Las referencias de proyecto de Supabase (p. ej. owypkgeflvybkojyffgy) son identificadores
+# públicos, no credenciales. Si gitleaks las marcara, añadirlas aquí en `regexes`.
