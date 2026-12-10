@@ -48,8 +48,21 @@ npm run build    # versión final en dist/
 - Orden manual con ▲▼.
 - `npm run test:vivo` prueba la geocodificación real con esquinas públicas.
 
+## Fase 4 (hecha)
+- PDF con texto: se lee en el celular con pdf.js (sin internet). Se reconstruye la tabla
+  por la posición del texto: ignora títulos, une celdas de dos renglones y omite el encabezado repetido en cada página.
+- Fotos de listados (una o varias) y PDF escaneados: se leen con IA de visión gratuita
+  (Groq o Google Gemini) usando la clave del usuario, guardada solo en el celular (⚙️ Ajustes).
+  La app lista los modelos disponibles de la cuenta y recomienda uno.
+- Lo leído pasa por la misma revisión que un Excel (columnas, agrupación de sobres, vista previa).
+- "✏️ Editar" en el detalle del cliente para corregir nombre, dirección, teléfonos, ciudad, zona o sobres.
+
+## Publicar (GitHub Pages)
+El flujo `.github/workflows/publicar.yml` compila, prueba y publica en cada `git push` a `main`.
+En el repositorio: Settings → Pages → Source: **GitHub Actions**.
+La app queda en `https://<usuario>.github.io/<repositorio>/`.
+
 ## Siguientes fases
-4. PDF e imágenes: pdf.js + IA de visión gratuita (Groq o Gemini, con la clave del usuario).
 5. Reporte exportable y publicación en un hosting HTTPS gratuito.
 
 ## Estructura
@@ -59,4 +72,6 @@ npm run build    # versión final en dist/
 - `src/lib/agrupar.ts` — agrupa filas repetidas en paradas con N sobres.
 - `src/lib/archivo.ts` — lectura de Excel/CSV con SheetJS.
 - `src/db.ts` — base de datos local (IndexedDB con Dexie).
-- `scripts/crear-ejemplo.mjs` — genera un Excel de prueba con datos inventados.
+- `src/lib/pdf.ts`, `src/lib/pdfTabla.ts` — lectura de PDF y reconstrucción de la tabla.
+- `src/lib/ia.ts` — lectura de fotos con Groq o Gemini.
+- `scripts/crear-ejemplo*.mjs` — generan Excel y PDF de prueba con datos inventados.
