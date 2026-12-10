@@ -1,0 +1,56 @@
+import { StrictMode, Suspense, lazy } from 'react';
+import { createRoot } from 'react-dom/client';
+import { HashRouter, Route, Routes } from 'react-router-dom';
+import { registerSW } from 'virtual:pwa-register';
+import Inicio from './paginas/Inicio';
+import VistaRuta from './paginas/VistaRuta';
+import DetalleParada from './paginas/DetalleParada';
+import Ajustes from './paginas/Ajustes';
+
+// La lectura de Excel pesa bastante: se carga solo al importar.
+const Importar = lazy(() => import('./paginas/Importar'));
+// El mapa (Leaflet) también se carga solo cuando se usa.
+const OptimizarRuta = lazy(() => import('./paginas/OptimizarRuta'));
+const MapaRuta = lazy(() => import('./paginas/MapaRuta'));
+
+const cargando = <p className="vacio">Cargando…</p>;
+import './estilos.css';
+
+registerSW({ immediate: true });
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <HashRouter>
+      <Routes>
+        <Route path="/" element={<Inicio />} />
+        <Route
+          path="/importar"
+          element={
+            <Suspense fallback={<p className="vacio">Cargando…</p>}>
+              <Importar />
+            </Suspense>
+          }
+        />
+        <Route path="/ajustes" element={<Ajustes />} />
+        <Route path="/ruta/:id" element={<VistaRuta />} />
+        <Route path="/ruta/:id/parada/:paradaId" element={<DetalleParada />} />
+        <Route
+          path="/ruta/:id/optimizar"
+          element={
+            <Suspense fallback={cargando}>
+              <OptimizarRuta />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/ruta/:id/mapa"
+          element={
+            <Suspense fallback={cargando}>
+              <MapaRuta />
+            </Suspense>
+          }
+        />
+      </Routes>
+    </HashRouter>
+  </StrictMode>,
+);

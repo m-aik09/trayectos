@@ -1,0 +1,8 @@
+node_modules
+dist
+dev-dist
+*.local
+# Archivos reales de clientes: no se suben al repositorio
+datos/
+# Configuración local de Claude Code
+.claude/
