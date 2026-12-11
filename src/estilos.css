@@ -795,6 +795,26 @@ a.parada-cabecera {
   background: #effaf8;
 }
 
+/* Nube */
+.icono-nube {
+  position: relative;
+}
+.nube-sin_sesion,
+.nube-cargando {
+  opacity: 0.55;
+}
+.nube-pendiente::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  right: 7px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fbbf24;
+  border: 2px solid var(--primario);
+}
+
 /* Respaldo */
 .aviso-enlace {
   display: block;

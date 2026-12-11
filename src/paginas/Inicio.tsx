@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { borrarRuta, db, type EstadoParada } from '../db';
 import { resumir } from '../lib/estados';
 import { respaldoVencido, ultimoRespaldo } from '../lib/respaldo';
+import { usarEstadoNube } from '../lib/estadoNube';
 
 export default function Inicio() {
   const rutas = useLiveQuery(() => db.rutas.orderBy('creadaEn').reverse().toArray(), []);
@@ -21,12 +22,22 @@ export default function Inicio() {
     [],
   );
   const [porBorrar, setPorBorrar] = useState<number | null>(null);
+  const nube = usarEstadoNube();
 
   return (
     <div className="pagina">
       <header className="barra barra-inicio">
         <h1>Trayectos</h1>
         <div>
+          {nube.fase !== 'sin_configurar' && (
+            <Link
+              to="/cuenta"
+              className={`boton-icono icono-nube nube-${nube.fase}`}
+              aria-label={`Cuenta y sincronización: ${nube.fase === 'sin_sesion' ? 'sin iniciar sesión' : nube.fase.replace('_', ' ')}`}
+            >
+              {nube.fase === 'sincronizando' ? '🔄' : nube.fase === 'error' || nube.fase === 'otra_cuenta' ? '⚠️' : '☁️'}
+            </Link>
+          )}
           <Link to="/respaldo" className="boton-icono" aria-label="Respaldo">
             💾
           </Link>

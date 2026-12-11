@@ -1,4 +1,4 @@
-import Dexie, { type EntityTable } from 'dexie';
+import Dexie, { type EntityTable, type Table } from 'dexie';
 import type { Caja, Punto } from './lib/geo';
 import { esReutilizable, type Precision } from './lib/geocodificar';
 import { claveDireccion, consultaWaze } from './lib/direccion';
@@ -6,7 +6,25 @@ import { normalizarClave } from './lib/texto';
 
 export type EstadoParada = 'pendiente' | 'entregado' | 'no_entregado' | 'reprogramado';
 
-export interface Ruta {
+/**
+ * Campos para sincronizar con la nube. Los pone solos la base (ver los ganchos al final):
+ * `uid` identifica la fila en todos los dispositivos, `modificadoEn` es el momento del último
+ * cambio local y `sucio` (1/0) indica que hay un cambio sin subir.
+ */
+export interface Sincronizable {
+  uid?: string;
+  modificadoEn?: number;
+  sucio?: 0 | 1;
+}
+
+/** Ruta borrada en este dispositivo, pendiente de avisar a la nube. */
+export interface Borrado {
+  uid: string;
+  tabla: 'rutas';
+  momento: number;
+}
+
+export interface Ruta extends Sincronizable {
   id: number;
   nombre: string;
   creadaEn: number;
@@ -20,7 +38,7 @@ export interface Ruta {
 }
 
 /** Ubicaciones ya encontradas, por dirección: se reutilizan en rutas futuras. */
-export interface UbicacionGuardada {
+export interface UbicacionGuardada extends Sincronizable {
   clave: string;
   lat: number;
   lng: number;
@@ -35,7 +53,7 @@ export interface LugarGuardado {
   actualizadoEn: number;
 }
 
-export interface Parada {
+export interface Parada extends Sincronizable {
   id: number;
   rutaId: number;
   orden: number;
@@ -80,6 +98,7 @@ export const db = new Dexie('trayectos') as Dexie & {
   evidencias: EntityTable<Evidencia, 'id'>;
   ubicaciones: EntityTable<UbicacionGuardada, 'clave'>;
   lugares: EntityTable<LugarGuardado, 'clave'>;
+  borrados: EntityTable<Borrado, 'uid'>;
 };
 
 db.version(1).stores({
@@ -95,6 +114,54 @@ db.version(3).stores({
   ubicaciones: 'clave',
   lugares: 'clave',
 });
+
+// v4: sincronización. Las filas que ya existían reciben su uid y quedan pendientes de subir.
+db.version(4)
+  .stores({
+    rutas: '++id, creadaEn, &uid, sucio',
+    paradas: '++id, rutaId, [rutaId+orden], &uid, sucio',
+    ubicaciones: 'clave, sucio',
+    borrados: 'uid',
+  })
+  .upgrade(async (tx) => {
+    const ahora = Date.now();
+    const marcar = (fila: Sincronizable, conUid: boolean) => {
+      if (conUid && !fila.uid) fila.uid = crypto.randomUUID();
+      fila.modificadoEn ??= ahora;
+      fila.sucio = 1;
+    };
+    await tx.table('rutas').toCollection().modify((r: Ruta) => marcar(r, true));
+    await tx.table('paradas').toCollection().modify((p: Parada) => marcar(p, true));
+    await tx.table('ubicaciones').toCollection().modify((u: UbicacionGuardada) => marcar(u, false));
+  });
+
+/** Campos que solo existen en este dispositivo: cambiarlos no hace falta subirlo. */
+const SOLO_LOCALES = new Set(['fotos', 'sucio', 'modificadoEn']);
+
+/** La sincronización marca sus transacciones así, para que sus escrituras no cuenten como cambios locales. */
+const desdeNube = (tx: unknown) => !!(tx as { desdeNube?: boolean } | undefined)?.desdeNube;
+
+/**
+ * Ganchos de la base: todo cambio hecho por la app marca la fila como pendiente de subir.
+ * Quien pase `sucio` explícito al crear (restaurar un respaldo) decide la marca y la fecha.
+ */
+function seguirCambios(tabla: Table, conUid: boolean) {
+  tabla.hook('creating', (_clave, fila: Sincronizable, tx) => {
+    if (conUid && !fila.uid) fila.uid = crypto.randomUUID();
+    if (fila.sucio === undefined && !desdeNube(tx)) {
+      fila.sucio = 1;
+      fila.modificadoEn = Date.now();
+    }
+  });
+  tabla.hook('updating', (cambios: object, _clave, _fila, tx) => {
+    if (desdeNube(tx) || 'sucio' in cambios) return undefined;
+    if (Object.keys(cambios).every((k) => SOLO_LOCALES.has(k))) return undefined;
+    return { sucio: 1, modificadoEn: Date.now() };
+  });
+}
+seguirCambios(db.rutas, true);
+seguirCambios(db.paradas, true);
+seguirCambios(db.ubicaciones, false);
 
 /** Clave con la que se recuerda la ubicación de una dirección. */
 export function claveUbicacion(p: { direccion: string; ciudad: string }) {
@@ -167,8 +234,14 @@ export async function moverParada(rutaId: number, paradaId: number, delta: -1 | 
   await guardarOrden(lista.map((p) => p.id));
 }
 
-export async function borrarRuta(rutaId: number) {
-  await db.transaction('rw', db.rutas, db.paradas, db.evidencias, async () => {
+/**
+ * Borra una ruta con sus paradas y fotos. Con `avisarNube` (lo normal) queda anotada para que
+ * la sincronización la borre también en la nube y en los demás dispositivos.
+ */
+export async function borrarRuta(rutaId: number, avisarNube = true) {
+  await db.transaction('rw', [db.rutas, db.paradas, db.evidencias, db.borrados], async () => {
+    const ruta = await db.rutas.get(rutaId);
+    if (avisarNube && ruta?.uid) await db.borrados.put({ uid: ruta.uid, tabla: 'rutas', momento: Date.now() });
     await db.evidencias.where('rutaId').equals(rutaId).delete();
     await db.paradas.where('rutaId').equals(rutaId).delete();
     await db.rutas.delete(rutaId);

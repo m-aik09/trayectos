@@ -2,7 +2,15 @@
  * Respaldo de todos los datos del celular (rutas, paradas, fotos y ubicaciones aprendidas)
  * en un archivo JSON, y restauración desde ese archivo. No incluye la clave de IA.
  */
-import { db, type Evidencia, type LugarGuardado, type Parada, type Ruta, type UbicacionGuardada } from '../db';
+import {
+  db,
+  type Evidencia,
+  type LugarGuardado,
+  type Parada,
+  type Ruta,
+  type Sincronizable,
+  type UbicacionGuardada,
+} from '../db';
 
 export const FORMATO_RESPALDO = 'trayectos-respaldo';
 export const VERSION_RESPALDO = 1;
@@ -179,17 +187,27 @@ export async function restaurarRespaldo(respaldo: Respaldo): Promise<number> {
     }));
 
   await db.transaction('rw', [db.rutas, db.paradas, db.evidencias, db.ubicaciones, db.lugares], async () => {
+    // Se conserva el uid (así, con la sincronización, no se duplica en la nube) salvo que ya
+    // exista aquí. Queda pendiente de subir con su fecha original: si la nube tiene un
+    // cambio más nuevo, gana la nube.
+    const paraSubir = async <T extends Sincronizable>(fila: T, tabla: typeof db.rutas | typeof db.paradas) => ({
+      ...fila,
+      uid: fila.uid && !(await tabla.where('uid').equals(fila.uid).count()) ? fila.uid : undefined,
+      modificadoEn: fila.modificadoEn ?? Date.now(),
+      sucio: 1 as const,
+    });
     const nuevaRuta = new Map<number, number>();
     for (const r of plan.nuevas) {
       const { id, ...resto } = r;
-      nuevaRuta.set(id, await db.rutas.add(resto));
+      nuevaRuta.set(id, await db.rutas.add(await paraSubir(resto, db.rutas)));
     }
     const nuevaParada = new Map<number, number>();
     const fotosPorParada = new Map<number, number>();
     for (const e of fotos) fotosPorParada.set(e.paradaId, (fotosPorParada.get(e.paradaId) ?? 0) + 1);
     for (const p of paradas) {
       const { id, ...resto } = p;
-      nuevaParada.set(id, await db.paradas.add({ ...resto, rutaId: nuevaRuta.get(p.rutaId)!, fotos: fotosPorParada.get(id) ?? 0 }));
+      const fila = { ...resto, rutaId: nuevaRuta.get(p.rutaId)!, fotos: fotosPorParada.get(id) ?? 0 };
+      nuevaParada.set(id, await db.paradas.add(await paraSubir(fila, db.paradas)));
     }
     for (const e of fotos) {
       const { id: _id, ...resto } = e;
@@ -197,7 +215,11 @@ export async function restaurarRespaldo(respaldo: Respaldo): Promise<number> {
     }
     // Ubicaciones aprendidas: solo las que no estén ya (las del celular pueden ser más recientes).
     const ubicacionesYa = new Set(await db.ubicaciones.toCollection().primaryKeys());
-    await db.ubicaciones.bulkPut(respaldo.ubicaciones.filter((u) => !ubicacionesYa.has(u.clave)));
+    await db.ubicaciones.bulkPut(
+      respaldo.ubicaciones
+        .filter((u) => !ubicacionesYa.has(u.clave))
+        .map((u) => ({ ...u, modificadoEn: u.modificadoEn ?? Date.now(), sucio: 1 as const })),
+    );
     const lugaresYa = new Set(await db.lugares.toCollection().primaryKeys());
     await db.lugares.bulkPut(respaldo.lugares.filter((l) => !lugaresYa.has(l.clave)));
   });

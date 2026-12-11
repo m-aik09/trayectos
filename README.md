@@ -73,6 +73,24 @@ npm run build    # versión final en dist/
 - Restaurar agrega las rutas del archivo sin borrar nada y sin duplicar las que ya están.
 - El inicio recuerda hacer un respaldo si nunca se ha hecho o pasó más de una semana.
 
+## Sincronización entre dispositivos (Supabase, plan gratuito)
+- Inicio de sesión con correo y contraseña ("☁️" en el inicio). Con la misma cuenta, el PC y el celular
+  ven las mismas rutas, estados, motivos, notas, orden y ubicaciones corregidas.
+- Primero en el dispositivo: sin señal la app sigue igual y sube los cambios cuando vuelve internet.
+  Si el mismo cliente se cambia en dos dispositivos, gana el último cambio.
+- Las fotos de evidencia y la clave de IA no se sincronizan (quedan en cada dispositivo).
+- Cada cuenta solo ve sus datos (reglas RLS). No hay registro abierto: las cuentas se crean en Supabase.
+
+Configuración (una sola vez):
+1. Crear un proyecto nuevo en supabase.com (región East US, la más cercana a Colombia).
+2. SQL Editor → pegar `supabase/trayectos.sql` → Run.
+3. Authentication → Users → Add user → correo y contraseña, con "Auto Confirm User".
+4. Authentication → Sign In / Providers → desactivar "Allow new users to sign up".
+5. Project Settings → API Keys: copiar la Project URL y la clave **publishable** (nunca la secret).
+6. GitHub → Settings → Secrets and variables → Actions → **Variables**: crear `VITE_SUPABASE_URL` y
+   `VITE_SUPABASE_PUBLISHABLE_KEY`, y volver a publicar (Actions → Run workflow).
+7. Para desarrollo: copiar `.env.example` como `.env.local` con los mismos valores.
+
 ## Publicar (GitHub Pages)
 El flujo `.github/workflows/publicar.yml` compila, prueba y publica en cada `git push` a `main`.
 En el repositorio: Settings → Pages → Source: **GitHub Actions**.
@@ -94,4 +112,7 @@ En un clon nuevo: `npm run hooks:instalar`.
 - `src/lib/reporte.ts`, `src/lib/reportePdf.ts` — resumen, Excel y PDF del reporte.
 - `src/lib/compartir.ts` — compartir o descargar archivos desde el celular.
 - `src/lib/respaldo.ts` — crear y restaurar el respaldo.
+- `src/lib/sincronizar.ts` — lógica de sincronización (subir, bajar, conflictos, borrados).
+- `src/lib/nube.ts`, `src/lib/estadoNube.ts` — conexión con Supabase y sincronización automática.
+- `supabase/trayectos.sql` — tablas y reglas de seguridad del proyecto de Supabase.
 - `scripts/crear-ejemplo*.mjs` — generan Excel y PDF de prueba con datos inventados.

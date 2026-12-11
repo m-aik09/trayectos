@@ -6,6 +6,7 @@ import Inicio from './paginas/Inicio';
 import VistaRuta from './paginas/VistaRuta';
 import DetalleParada from './paginas/DetalleParada';
 import Ajustes from './paginas/Ajustes';
+import { iniciarNube } from './lib/estadoNube';
 
 // La lectura de Excel pesa bastante: se carga solo al importar.
 const Importar = lazy(() => import('./paginas/Importar'));
@@ -15,11 +16,14 @@ const MapaRuta = lazy(() => import('./paginas/MapaRuta'));
 // El reporte usa Excel y pdf-lib.
 const Reporte = lazy(() => import('./paginas/Reporte'));
 const Respaldo = lazy(() => import('./paginas/Respaldo'));
+const Cuenta = lazy(() => import('./paginas/Cuenta'));
 
 const cargando = <p className="vacio">Cargando…</p>;
 import './estilos.css';
 
 registerSW({ immediate: true });
+// Sincronización con la nube (solo si la versión publicada tiene configurado Supabase).
+void iniciarNube();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -35,6 +39,14 @@ createRoot(document.getElementById('root')!).render(
           }
         />
         <Route path="/ajustes" element={<Ajustes />} />
+        <Route
+          path="/cuenta"
+          element={
+            <Suspense fallback={cargando}>
+              <Cuenta />
+            </Suspense>
+          }
+        />
         <Route
           path="/respaldo"
           element={
