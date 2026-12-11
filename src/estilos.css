@@ -566,8 +566,13 @@ a.parada-cabecera {
 }
 .acciones-ruta {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+@media (min-width: 560px) {
+  .acciones-ruta {
+    grid-template-columns: 2fr 1fr 1fr 1fr;
+  }
 }
 .acciones-ruta .boton {
   padding: 8px 6px;
@@ -788,4 +793,21 @@ a.parada-cabecera {
   color: var(--primario-oscuro);
   border-color: #b7dcd8;
   background: #effaf8;
+}
+
+/* Fase 5: reporte */
+.texto-reporte {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  background: var(--fondo);
+  font: inherit;
+  font-size: 0.85rem;
+  resize: vertical;
+}
+.botones-reporte {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
 }

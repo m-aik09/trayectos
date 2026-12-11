@@ -12,6 +12,8 @@ const Importar = lazy(() => import('./paginas/Importar'));
 // El mapa (Leaflet) también se carga solo cuando se usa.
 const OptimizarRuta = lazy(() => import('./paginas/OptimizarRuta'));
 const MapaRuta = lazy(() => import('./paginas/MapaRuta'));
+// El reporte usa Excel y pdf-lib.
+const Reporte = lazy(() => import('./paginas/Reporte'));
 
 const cargando = <p className="vacio">Cargando…</p>;
 import './estilos.css';
@@ -47,6 +49,14 @@ createRoot(document.getElementById('root')!).render(
           element={
             <Suspense fallback={cargando}>
               <MapaRuta />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/ruta/:id/reporte"
+          element={
+            <Suspense fallback={cargando}>
+              <Reporte />
             </Suspense>
           }
         />

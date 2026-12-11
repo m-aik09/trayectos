@@ -75,6 +75,17 @@ export async function procesarFoto(
   }
 }
 
+/** Reduce una foto ya guardada (para el PDF del reporte) y la devuelve como bytes JPEG. */
+export async function reducirFoto(foto: Blob, ladoMax: number, calidad = 0.72): Promise<Uint8Array> {
+  const img = await createImageBitmap(foto);
+  try {
+    const blob = await aBlob(dibujar(img, ladoMax), calidad);
+    return new Uint8Array(await blob.arrayBuffer());
+  } finally {
+    img.close();
+  }
+}
+
 /** Pide al navegador que no borre los datos de la app cuando falte espacio. */
 export async function pedirAlmacenamientoPersistente() {
   try {

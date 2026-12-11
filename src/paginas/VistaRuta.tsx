@@ -124,6 +124,9 @@ export default function VistaRuta() {
           <button className={`boton${ordenando ? ' boton-activo' : ''}`} onClick={() => setOrdenando((v) => !v)}>
             ↕ {ordenando ? 'Listo' : 'Ordenar'}
           </button>
+          <Link className="boton" to={`/ruta/${rutaId}/reporte`}>
+            📄 Reporte
+          </Link>
         </div>
 
         {ordenando && paradas && (

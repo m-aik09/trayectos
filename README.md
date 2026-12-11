@@ -57,13 +57,24 @@ npm run build    # versión final en dist/
 - Lo leído pasa por la misma revisión que un Excel (columnas, agrupación de sobres, vista previa).
 - "✏️ Editar" en el detalle del cliente para corregir nombre, dirección, teléfonos, ciudad, zona o sobres.
 
+## Fase 5 (hecha)
+- "📄 Reporte" en cada ruta, todo generado en el celular (sin internet):
+  - Resumen en texto para WhatsApp: totales, novedades con motivo y nota, pendientes. Compartir o copiar.
+  - Excel: hoja "Resumen" (totales y motivos) y hoja "Paradas" (una fila por parada con estado,
+    motivo, nota, hora, fotos y ubicación).
+  - PDF con las fotos de evidencia: portada con resumen, motivos y detalle de cada parada.
+    Fotos en buena calidad o livianas para WhatsApp; opción de incluir solo las paradas atendidas.
+- Se comparte con el menú del teléfono (WhatsApp, correo, Drive) o se descarga.
+- Publicada en GitHub Pages (HTTPS gratuito).
+
 ## Publicar (GitHub Pages)
 El flujo `.github/workflows/publicar.yml` compila, prueba y publica en cada `git push` a `main`.
 En el repositorio: Settings → Pages → Source: **GitHub Actions**.
 La app queda en `https://<usuario>.github.io/<repositorio>/`.
 
-## Siguientes fases
-5. Reporte exportable y publicación en un hosting HTTPS gratuito.
+## Hook contra secretos
+`.githooks/pre-commit` bloquea commits con archivos `.env`, llaves o claves (usa gitleaks si está instalado).
+En un clon nuevo: `npm run hooks:instalar`.
 
 ## Estructura
 - `src/lib/direccion.ts` — reconoce direcciones colombianas y arma el enlace de Waze.
@@ -74,4 +85,6 @@ La app queda en `https://<usuario>.github.io/<repositorio>/`.
 - `src/db.ts` — base de datos local (IndexedDB con Dexie).
 - `src/lib/pdf.ts`, `src/lib/pdfTabla.ts` — lectura de PDF y reconstrucción de la tabla.
 - `src/lib/ia.ts` — lectura de fotos con Groq o Gemini.
+- `src/lib/reporte.ts`, `src/lib/reportePdf.ts` — resumen, Excel y PDF del reporte.
+- `src/lib/compartir.ts` — compartir o descargar archivos desde el celular.
 - `scripts/crear-ejemplo*.mjs` — generan Excel y PDF de prueba con datos inventados.
