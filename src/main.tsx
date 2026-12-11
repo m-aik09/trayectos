@@ -14,6 +14,7 @@ const OptimizarRuta = lazy(() => import('./paginas/OptimizarRuta'));
 const MapaRuta = lazy(() => import('./paginas/MapaRuta'));
 // El reporte usa Excel y pdf-lib.
 const Reporte = lazy(() => import('./paginas/Reporte'));
+const Respaldo = lazy(() => import('./paginas/Respaldo'));
 
 const cargando = <p className="vacio">Cargando…</p>;
 import './estilos.css';
@@ -34,6 +35,14 @@ createRoot(document.getElementById('root')!).render(
           }
         />
         <Route path="/ajustes" element={<Ajustes />} />
+        <Route
+          path="/respaldo"
+          element={
+            <Suspense fallback={cargando}>
+              <Respaldo />
+            </Suspense>
+          }
+        />
         <Route path="/ruta/:id" element={<VistaRuta />} />
         <Route path="/ruta/:id/parada/:paradaId" element={<DetalleParada />} />
         <Route

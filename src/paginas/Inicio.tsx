@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { borrarRuta, db, type EstadoParada } from '../db';
 import { resumir } from '../lib/estados';
+import { respaldoVencido, ultimoRespaldo } from '../lib/respaldo';
 
 export default function Inicio() {
   const rutas = useLiveQuery(() => db.rutas.orderBy('creadaEn').reverse().toArray(), []);
@@ -25,15 +26,27 @@ export default function Inicio() {
     <div className="pagina">
       <header className="barra barra-inicio">
         <h1>Trayectos</h1>
-        <Link to="/ajustes" className="boton-icono" aria-label="Ajustes">
-          ⚙️
-        </Link>
+        <div>
+          <Link to="/respaldo" className="boton-icono" aria-label="Respaldo">
+            💾
+          </Link>
+          <Link to="/ajustes" className="boton-icono" aria-label="Ajustes">
+            ⚙️
+          </Link>
+        </div>
       </header>
 
       <main className="contenido">
         <Link to="/importar" className="boton boton-primario boton-grande">
           + Nueva ruta desde archivo
         </Link>
+
+        {!!rutas?.length && respaldoVencido(ultimoRespaldo(), Date.now()) && (
+          <Link to="/respaldo" className="aviso aviso-enlace">
+            💾 {ultimoRespaldo() ? 'Hace más de una semana que no haces un respaldo.' : 'Aún no has hecho un respaldo.'} Tus
+            rutas y fotos solo están en este celular: toca aquí para guardar una copia.
+          </Link>
+        )}
 
         {rutas && rutas.length === 0 && (
           <p className="vacio">

@@ -795,6 +795,13 @@ a.parada-cabecera {
   background: #effaf8;
 }
 
+/* Respaldo */
+.aviso-enlace {
+  display: block;
+  text-decoration: none;
+  border: 1px solid #f3d48b;
+}
+
 /* Fase 5: reporte */
 .texto-reporte {
   width: 100%;

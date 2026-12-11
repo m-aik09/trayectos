@@ -67,6 +67,12 @@ npm run build    # versión final en dist/
 - Se comparte con el menú del teléfono (WhatsApp, correo, Drive) o se descarga.
 - Publicada en GitHub Pages (HTTPS gratuito).
 
+## Respaldo
+- "💾 Respaldo" (desde el inicio): guarda en un archivo JSON todas las rutas, paradas, fotos y
+  ubicaciones aprendidas, para subirlo a Drive o enviarlo por correo. No incluye la clave de IA.
+- Restaurar agrega las rutas del archivo sin borrar nada y sin duplicar las que ya están.
+- El inicio recuerda hacer un respaldo si nunca se ha hecho o pasó más de una semana.
+
 ## Publicar (GitHub Pages)
 El flujo `.github/workflows/publicar.yml` compila, prueba y publica en cada `git push` a `main`.
 En el repositorio: Settings → Pages → Source: **GitHub Actions**.
@@ -87,4 +93,5 @@ En un clon nuevo: `npm run hooks:instalar`.
 - `src/lib/ia.ts` — lectura de fotos con Groq o Gemini.
 - `src/lib/reporte.ts`, `src/lib/reportePdf.ts` — resumen, Excel y PDF del reporte.
 - `src/lib/compartir.ts` — compartir o descargar archivos desde el celular.
+- `src/lib/respaldo.ts` — crear y restaurar el respaldo.
 - `scripts/crear-ejemplo*.mjs` — generan Excel y PDF de prueba con datos inventados.
