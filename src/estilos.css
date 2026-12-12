@@ -794,6 +794,39 @@ a.parada-cabecera {
   border-color: #b7dcd8;
   background: #effaf8;
 }
+.telefono {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.boton-whatsapp {
+  color: #0b6b3a;
+  border-color: #a7e0bd;
+  background: #eafaf0;
+}
+
+/* Dirección confirmada por el cliente */
+.direccion-confirmada {
+  background: #e9f7ee;
+  color: #11673a;
+  border: 1px solid #b6e2c6;
+}
+.direccion-confirmada:active {
+  background: #d4f0de;
+}
+.direccion-archivo {
+  background: #f3f4f6;
+  color: var(--secundario);
+  font-weight: 500;
+}
+.vista-mensaje {
+  margin: 6px 0 0;
+  padding: 10px;
+  border-radius: 10px;
+  background: #eafaf0;
+  color: var(--texto);
+  white-space: pre-wrap;
+}
 
 /* Nube */
 .icono-nube {

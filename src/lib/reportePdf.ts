@@ -1,6 +1,7 @@
 /** PDF del reporte de una ruta, con las fotos de evidencia. Se genera en el teléfono con pdf-lib. */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from 'pdf-lib';
 import type { EstadoParada, Parada, Ruta } from '../db';
+import { describirConfirmada } from './direccionConfirmada';
 import { ESTADOS } from './estados';
 import { estadoConMotivo, fechaHora, fechaLarga, lugar, resumenReporte, telefonosLegibles } from './reporte';
 
@@ -261,6 +262,7 @@ export async function crearPdfReporte(d: DatosPdf): Promise<Uint8Array> {
     hoja.y = Math.min(hoja.y, yCabecera - 22) + 4;
 
     hoja.campo('Dirección', p.direccion);
+    if (p.direccionConfirmada?.trim()) hoja.campo('Confirmada', describirConfirmada(p.direccionConfirmada));
     if (p.direccionesAlternas.length) hoja.campo('Otras dir.', p.direccionesAlternas.join(' / '));
     hoja.campo('Lugar', lugar(p));
     hoja.campo('Teléfono', telefonosLegibles(p));

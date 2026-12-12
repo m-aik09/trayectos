@@ -1,5 +1,6 @@
 import { claveUbicacion, db, guardarUbicacion, type Parada } from '../db';
 import { extraerNucleo } from './direccion';
+import { direccionAUbicar } from './direccionConfirmada';
 import { buscarCajaLugar, ubicarDireccion, type Precision } from './geocodificar';
 import type { Caja, Punto } from './geo';
 import { normalizarClave } from './texto';
@@ -30,7 +31,7 @@ export async function ubicarParadas(
   alProgresar: (p: ProgresoUbicacion) => void,
   senal: AbortSignal,
 ): Promise<void> {
-  const sinUbicar = paradas.filter((p) => p.lat == null && p.direccion);
+  const sinUbicar = paradas.filter((p) => p.lat == null && direccionAUbicar(p));
   // Una consulta por dirección distinta (el mismo edificio puede tener varios clientes).
   const porClave = new Map<string, Parada[]>();
   for (const p of sinUbicar) {
@@ -45,7 +46,8 @@ export async function ubicarParadas(
   for (const [clave, grupo] of porClave) {
     if (senal.aborted) throw new DOMException('Cancelado', 'AbortError');
     const p = grupo[0];
-    progreso.actual = p.nombre || p.direccion;
+    const direccion = direccionAUbicar(p);
+    progreso.actual = p.nombre || direccion;
     alProgresar({ ...progreso });
 
     const memoria = await db.ubicaciones.get(clave);
@@ -57,7 +59,7 @@ export async function ubicarParadas(
       progreso.desdeMemoria++;
     } else {
       const caja = await cajaDe(p.zona, p.ciudad, senal);
-      const r = await ubicarDireccion(p.direccion, p.ciudad, extraerNucleo(p.direccion), caja, senal);
+      const r = await ubicarDireccion(direccion, p.ciudad, extraerNucleo(direccion), caja, senal);
       punto = r.punto;
       precision = r.precision;
     }

@@ -10,10 +10,11 @@
 import { centroCaja, dentroDeCaja, distanciaKm, type Caja, type Punto } from './geo';
 import type { NucleoDireccion } from './direccion';
 
-export type Precision = 'gps' | 'manual' | 'exacta' | 'cruce' | 'calle' | 'zona' | 'no_encontrada';
+export type Precision = 'gps' | 'cliente' | 'manual' | 'exacta' | 'cruce' | 'calle' | 'zona' | 'no_encontrada';
 
 export const PRECISIONES: Record<Precision, { etiqueta: string; detalle: string }> = {
   gps: { etiqueta: 'GPS en la puerta', detalle: 'Guardada con el GPS en una entrega' },
+  cliente: { etiqueta: 'Enviada por el cliente', detalle: 'Ubicación que compartió el cliente (Maps o WhatsApp)' },
   manual: { etiqueta: 'Corregida a mano', detalle: 'Ubicada a mano en el mapa' },
   exacta: { etiqueta: 'Exacta', detalle: 'Placa encontrada en el mapa' },
   cruce: { etiqueta: 'Esquina', detalle: 'Esquina de la dirección (a pocos metros)' },
@@ -24,7 +25,7 @@ export const PRECISIONES: Record<Precision, { etiqueta: string; detalle: string 
 
 /** Precisiones con las que Waze puede ir directo a las coordenadas. */
 export function esPrecisa(p?: Precision): boolean {
-  return p === 'gps' || p === 'manual' || p === 'exacta';
+  return p === 'gps' || p === 'cliente' || p === 'manual' || p === 'exacta';
 }
 
 /** Precisiones que vale la pena guardar para no volver a buscar. */

@@ -2,6 +2,7 @@ import Dexie, { type EntityTable, type Table } from 'dexie';
 import type { Caja, Punto } from './lib/geo';
 import { esReutilizable, type Precision } from './lib/geocodificar';
 import { claveDireccion, consultaWaze } from './lib/direccion';
+import { direccionAUbicar, interpretarConfirmada } from './lib/direccionConfirmada';
 import { normalizarClave } from './lib/texto';
 
 export type EstadoParada = 'pendiente' | 'entregado' | 'no_entregado' | 'reprogramado';
@@ -60,6 +61,11 @@ export interface Parada extends Sincronizable {
   nombre: string;
   direccion: string;
   direccionesAlternas: string[];
+  /**
+   * Dirección o ubicación que confirmó el cliente (p. ej. por WhatsApp), tal como se escribió:
+   * otra dirección, coordenadas o un enlace de Maps. Ver lib/direccionConfirmada.
+   */
+  direccionConfirmada?: string;
   telefonos: string[];
   ciudad: string;
   zona: string;
@@ -163,9 +169,9 @@ seguirCambios(db.rutas, true);
 seguirCambios(db.paradas, true);
 seguirCambios(db.ubicaciones, false);
 
-/** Clave con la que se recuerda la ubicación de una dirección. */
-export function claveUbicacion(p: { direccion: string; ciudad: string }) {
-  return `${claveDireccion(p.direccion)}|${normalizarClave(p.ciudad)}`;
+/** Clave con la que se recuerda la ubicación de una dirección (la confirmada por el cliente, si es texto). */
+export function claveUbicacion(p: { direccion: string; ciudad: string; direccionConfirmada?: string }) {
+  return `${claveDireccion(direccionAUbicar(p))}|${normalizarClave(p.ciudad)}`;
 }
 
 /**
@@ -178,7 +184,8 @@ export async function guardarUbicacion(parada: Parada, punto: Punto, precision: 
     const mismas = await db.paradas
       .where('rutaId')
       .equals(parada.rutaId)
-      .filter((p) => p.id === parada.id || claveUbicacion(p) === clave)
+      // La ubicación que envió un cliente es solo suya: no se pisa con la de otra parada.
+      .filter((p) => p.id === parada.id || (claveUbicacion(p) === clave && p.precision !== 'cliente'))
       .toArray();
     for (const p of mismas) {
       await db.paradas.update(p.id, { lat: punto.lat, lng: punto.lng, precision });
@@ -200,12 +207,20 @@ export interface DatosEditables {
 }
 
 /**
+ * ¿Corregir la dirección o la ciudad del archivo deja sin validez la ubicación en el mapa?
+ * No si la ubicación la envió el cliente o si se ubica por la dirección confirmada.
+ */
+export function cambiaUbicacion(parada: Parada, direccion: string, ciudad: string): boolean {
+  if (parada.precision === 'cliente') return false;
+  return claveUbicacion({ ...parada, direccion, ciudad }) !== claveUbicacion(parada);
+}
+
+/**
  * Corrige los datos de un cliente. Si cambia la dirección o la ciudad, se borra la ubicación
  * en el mapa (habrá que volver a buscarla con "Organizar").
  */
 export async function editarParada(parada: Parada, datos: DatosEditables) {
-  const cambiaLugar =
-    claveUbicacion({ direccion: datos.direccion, ciudad: datos.ciudad }) !== claveUbicacion(parada);
+  const cambiaLugar = cambiaUbicacion(parada, datos.direccion, datos.ciudad);
   await db.transaction('rw', db.paradas, db.rutas, async () => {
     await db.paradas.update(parada.id, {
       ...datos,
@@ -215,6 +230,29 @@ export async function editarParada(parada: Parada, datos: DatosEditables) {
     const todas = await db.paradas.where('rutaId').equals(parada.rutaId).toArray();
     await db.rutas.update(parada.rutaId, { totalSobres: todas.reduce((s, p) => s + p.sobres, 0) });
   });
+}
+
+/**
+ * Guarda la dirección o ubicación que confirmó el cliente (texto vacío la quita).
+ * - Coordenadas: quedan como la ubicación de la parada en el mapa y Waze va directo a ellas.
+ * - Otra dirección: se borra la ubicación de la dirección vieja, incluso si era GPS (pudo
+ *   tomarse en el lugar equivocado, p. ej. con la foto del intento fallido); "Organizar" la busca de nuevo.
+ * - Enlace sin coordenadas (maps.app.goo.gl): solo se guarda para abrirlo.
+ * Solo afecta a esta parada: no se recuerda para otras con la misma dirección del archivo.
+ */
+export async function confirmarDireccion(parada: Parada, texto: string) {
+  const valor = texto.trim() || undefined;
+  const interpretada = interpretarConfirmada(valor);
+  const cambios: Partial<Parada> = { direccionConfirmada: valor };
+  if (interpretada?.tipo === 'coordenadas') {
+    Object.assign(cambios, { ...interpretada.punto, precision: 'cliente' });
+  } else {
+    const otraDireccion = claveUbicacion({ ...parada, direccionConfirmada: valor }) !== claveUbicacion(parada);
+    if (parada.precision === 'cliente' || otraDireccion) {
+      Object.assign(cambios, { lat: undefined, lng: undefined, precision: undefined });
+    }
+  }
+  await db.paradas.update(parada.id, cambios);
 }
 
 /** Guarda un nuevo orden de visita (lista completa de ids en orden). */

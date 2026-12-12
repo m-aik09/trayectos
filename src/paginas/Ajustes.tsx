@@ -1,6 +1,62 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { guardarConfigIA, leerConfigIA, listarModelos, PROVEEDORES, type ProveedorIA } from '../lib/ia';
+import { armarMensaje, guardarPlantilla, leerPlantilla, MARCADORES, MENSAJE_PREDETERMINADO } from '../lib/whatsapp';
+
+const EJEMPLO = { nombre: 'ANA PÉREZ', sobres: 2, direccion: 'CALLE 10 # 43A - 20', ciudad: 'ENVIGADO' };
+
+/** Mensaje que abre el botón de WhatsApp de cada cliente. */
+function MensajeWhatsApp() {
+  const [texto, setTexto] = useState(leerPlantilla);
+  const [guardado, setGuardado] = useState(leerPlantilla);
+  const [aviso, setAviso] = useState('');
+
+  function guardar(valor: string) {
+    guardarPlantilla(valor);
+    const actual = leerPlantilla();
+    setTexto(actual);
+    setGuardado(actual);
+    setAviso(valor === MENSAJE_PREDETERMINADO ? '✓ Se restauró el mensaje original.' : '✓ Mensaje guardado.');
+  }
+
+  return (
+    <section className="tarjeta">
+      <h2>Mensaje de WhatsApp</h2>
+      <p className="pequeno secundario">
+        Es el mensaje que se escribe solo al tocar 💬 WhatsApp en un cliente, para que confirme su dirección. Puedes usar{' '}
+        {MARCADORES.map((m, i) => (
+          <span key={m}>
+            <code>{m}</code>
+            {i < MARCADORES.length - 1 ? ', ' : ''}
+          </span>
+        ))}
+        : se reemplazan con los datos de cada cliente. Se guarda solo en este dispositivo.
+      </p>
+      <textarea
+        className="nota"
+        rows={6}
+        value={texto}
+        onChange={(e) => {
+          setTexto(e.target.value);
+          setAviso('');
+        }}
+      />
+      <details className="alternas">
+        <summary>Así lo recibe el cliente (ejemplo)</summary>
+        <p className="vista-mensaje">{armarMensaje(texto.trim() || MENSAJE_PREDETERMINADO, EJEMPLO)}</p>
+      </details>
+      <div className="dos-columnas">
+        <button className="boton" onClick={() => guardar(MENSAJE_PREDETERMINADO)} disabled={guardado === MENSAJE_PREDETERMINADO}>
+          Restaurar original
+        </button>
+        <button className="boton boton-primario" onClick={() => guardar(texto)} disabled={texto.trim() === guardado}>
+          Guardar mensaje
+        </button>
+      </div>
+      {aviso && <p className="exito">{aviso}</p>}
+    </section>
+  );
+}
 
 export default function Ajustes() {
   const inicial = leerConfigIA();
@@ -136,6 +192,8 @@ export default function Ajustes() {
             </button>
           )}
         </section>
+
+        <MensajeWhatsApp />
       </main>
     </div>
   );

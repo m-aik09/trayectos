@@ -2,6 +2,7 @@
 import * as XLSX from 'xlsx';
 import type { EstadoParada, Parada, Ruta } from '../db';
 import { ESTADOS, resumir, type Resumen } from './estados';
+import { describirConfirmada } from './direccionConfirmada';
 import { PRECISIONES } from './geocodificar';
 import { formatearTelefono } from './telefono';
 import { normalizar, tituloPropio } from './texto';
@@ -75,6 +76,12 @@ export function estadoConMotivo(p: Pick<Parada, 'estado' | 'motivo'>) {
 
 export const telefonosLegibles = (p: Pick<Parada, 'telefonos'>) => p.telefonos.map(formatearTelefono).join(' / ');
 
+/** "Calle 10 # 20-30 (confirmada: Carrera 12 # 5-40)" para el texto de WhatsApp. */
+function direccionConConfirmada(p: Pick<Parada, 'direccion' | 'direccionConfirmada'>) {
+  const confirmada = describirConfirmada(p.direccionConfirmada);
+  return confirmada ? `${p.direccion} (confirmada: ${confirmada})` : p.direccion;
+}
+
 /** Lugar legible: "Envigado · San Antonio de Prado" (sin repetir si zona y ciudad coinciden). */
 export function lugar(p: Pick<Parada, 'ciudad' | 'zona'>) {
   const partes = [p.ciudad, p.zona].filter(Boolean).map(tituloPropio);
@@ -102,13 +109,13 @@ export function textoResumen(ruta: Pick<Ruta, 'nombre'>, paradas: Parada[], gene
     lineas.push('', '*Novedades*');
     for (const { p, n } of novedades) {
       const nota = p.nota?.trim() ? ` (${p.nota.trim().replace(/\s+/g, ' ')})` : '';
-      lineas.push(`${n}. ${p.nombre || '(sin nombre)'} — ${p.direccion} — ${estadoConMotivo(p)}${nota}`);
+      lineas.push(`${n}. ${p.nombre || '(sin nombre)'} — ${direccionConConfirmada(p)} — ${estadoConMotivo(p)}${nota}`);
     }
   }
   const pendientes = numerada.filter(({ p }) => p.estado === 'pendiente');
   if (pendientes.length) {
     lineas.push('', '*Pendientes*');
-    for (const { p, n } of pendientes) lineas.push(`${n}. ${p.nombre || '(sin nombre)'} — ${p.direccion}`);
+    for (const { p, n } of pendientes) lineas.push(`${n}. ${p.nombre || '(sin nombre)'} — ${direccionConConfirmada(p)}`);
   }
   return lineas.join('\n');
 }
@@ -122,6 +129,7 @@ export const COLUMNAS_PARADAS = [
   'Destinatario',
   'Documento',
   'Dirección',
+  'Dirección confirmada',
   'Ciudad',
   'Zona',
   'Teléfonos',
@@ -142,6 +150,7 @@ export function filasParadas(paradas: Parada[]): (string | number)[][] {
     p.nombre,
     p.documento,
     p.direccion,
+    describirConfirmada(p.direccionConfirmada),
     tituloPropio(p.ciudad),
     tituloPropio(p.zona),
     telefonosLegibles(p),

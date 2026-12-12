@@ -10,6 +10,7 @@ import {
   type EstadoParada,
   type Evidencia,
 } from '../db';
+import ConfirmarDireccion from '../componentes/ConfirmarDireccion';
 import Contacto from '../componentes/Contacto';
 import EditarParada from '../componentes/EditarParada';
 import { ESTADOS, MOTIVOS, ORDEN_ESTADOS, siguientePendiente } from '../lib/estados';
@@ -101,8 +102,9 @@ function Detalle({ rutaId, paradaId }: { rutaId: number; paradaId: number }) {
     pedirAlmacenamientoPersistente();
     const ubicacion = await ubicacionRapida();
     // Una foto tomada en el momento se toma en la puerta: sirve para afinar la ubicación del cliente
-    // (salvo que ya se haya corregido a mano o guardado con GPS).
-    if (desdeCamara && ubicacion && parada.precision !== 'manual' && parada.precision !== 'gps') {
+    // (salvo que ya se haya corregido a mano, guardado con GPS o la haya enviado el cliente).
+    const fija = parada.precision === 'manual' || parada.precision === 'gps' || parada.precision === 'cliente';
+    if (desdeCamara && ubicacion && !fija) {
       await guardarUbicacion(parada, ubicacion, 'gps');
     }
     for (const archivo of lista) {
@@ -169,6 +171,8 @@ function Detalle({ rutaId, paradaId }: { rutaId: number; paradaId: number }) {
           </div>
           {avisoUbicacion && <p className="pequeno secundario">{avisoUbicacion}</p>}
         </section>
+
+        <ConfirmarDireccion parada={parada} />
 
         <section className="tarjeta">
           <h2>Estado de la entrega</h2>

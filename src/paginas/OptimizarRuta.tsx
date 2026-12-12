@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, guardarOrden, type Parada } from '../db';
 import Mapa, { type MarcadorMapa } from '../componentes/Mapa';
 import { FACTOR_CALLES, type Punto } from '../lib/geo';
+import { direccionAUbicar } from '../lib/direccionConfirmada';
 import { esPrecisa, PRECISIONES, type Precision } from '../lib/geocodificar';
 import { longitudKm, ordenarEntregas } from '../lib/optimizar';
 import { obtenerUbicacionActual } from '../lib/ubicacionActual';
@@ -40,7 +41,7 @@ export default function OptimizarRuta() {
 
   const zonas = respetarZonas ?? ruta?.respetarZonas ?? true;
   const pendientes = useMemo(() => (paradas ?? []).filter((p) => p.estado === 'pendiente'), [paradas]);
-  const sinUbicar = pendientes.filter((p) => p.lat == null && p.direccion).length;
+  const sinUbicar = pendientes.filter((p) => p.lat == null && direccionAUbicar(p)).length;
 
   async function usarGps() {
     setError('');

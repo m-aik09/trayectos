@@ -36,3 +36,14 @@ export function formatearTelefono(tel: string): string {
 export function enlaceTelefono(tel: string): string {
   return `tel:${tel}`;
 }
+
+/** Celular colombiano (+57 3XX…): los fijos no tienen WhatsApp. */
+export function esCelular(tel: string): boolean {
+  const d = tel.replace(/\D/g, '');
+  return d.length === 12 && d.startsWith('573');
+}
+
+/** Abre WhatsApp (la app en el celular, WhatsApp Web en el PC) con el mensaje ya escrito. */
+export function enlaceWhatsApp(tel: string, mensaje: string): string {
+  return `https://wa.me/${tel.replace(/\D/g, '')}?text=${encodeURIComponent(mensaje)}`;
+}

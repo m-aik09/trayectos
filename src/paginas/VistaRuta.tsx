@@ -39,7 +39,14 @@ export default function VistaRuta() {
       if (!pasaFiltro(parada.estado, filtro)) return;
       if (q) {
         const texto = normalizar(
-          [parada.nombre, parada.direccion, parada.zona, parada.ciudad, parada.telefonos.join(' ')].join(' '),
+          [
+            parada.nombre,
+            parada.direccion,
+            parada.direccionConfirmada ?? '',
+            parada.zona,
+            parada.ciudad,
+            parada.telefonos.join(' '),
+          ].join(' '),
         );
         if (!texto.includes(q)) return;
       }

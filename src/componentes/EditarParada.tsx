@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { editarParada, type Parada } from '../db';
+import { cambiaUbicacion, editarParada, type Parada } from '../db';
 import { formatearTelefono, separarTelefonos } from '../lib/telefono';
 
 /** Formulario para corregir los datos de un cliente (p. ej. lo que la IA leyó mal). */
@@ -27,7 +27,7 @@ export default function EditarParada({ parada, alTerminar }: { parada: Parada; a
     alTerminar();
   }
 
-  const cambiaDireccion = direccion.trim() !== parada.direccion || ciudad.trim() !== parada.ciudad;
+  const cambiaDireccion = parada.lat != null && cambiaUbicacion(parada, direccion.trim(), ciudad.trim());
 
   return (
     <div className="formulario">
