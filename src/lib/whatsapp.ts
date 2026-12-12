@@ -4,7 +4,7 @@ import { tituloPropio } from './texto';
 export const MENSAJE_PREDETERMINADO =
   'Hola {nombre}, buen día. Te hablamos de Virgin Mobile, te contamos que el día de hoy te entregaremos tu SIM, ' +
   'esta es la dirección que tenemos: {direccion}. ' +
-  '¿Me confirma si la dirección está correcta?, si no es así, por favor indíqueme la dirección correcta. ' +
+  '¿Me confirma si la dirección está correcta? Si no es así, por favor indíqueme la dirección correcta. ' +
   'Si puede, envíeme su ubicación y alguna indicación en especial ' +
   'por WhatsApp para llegar sin problema y puedas disfrutar mucho más rápido de nuestros servicios. ¡Gracias!';
 
