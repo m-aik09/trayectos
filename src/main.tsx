@@ -21,7 +21,30 @@ const Cuenta = lazy(() => import('./paginas/Cuenta'));
 const cargando = <p className="vacio">Cargando…</p>;
 import './estilos.css';
 
-registerSW({ immediate: true });
+/**
+ * La app instalada en el celular casi nunca se recarga (vuelve del fondo tal cual), así que no se
+ * enteraba de las versiones nuevas. Se buscan al volver a la app y cada 30 minutos; si hay una,
+ * se instala y la página se recarga sola. Como mucho una vez por minuto, para no buscar al volver
+ * de la cámara justo después de abrir la app.
+ */
+registerSW({
+  immediate: true,
+  onRegisteredSW(_url, registro) {
+    if (!registro) return;
+    let ultima = Date.now();
+    const buscarVersionNueva = () => {
+      if (!navigator.onLine || Date.now() - ultima < 60_000) return;
+      ultima = Date.now();
+      registro.update().catch(() => {
+        // Sin conexión o GitHub no respondió: se intenta la próxima vez.
+      });
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') buscarVersionNueva();
+    });
+    setInterval(buscarVersionNueva, 30 * 60_000);
+  },
+});
 // Sincronización con la nube (solo si la versión publicada tiene configurado Supabase).
 void iniciarNube();
 
