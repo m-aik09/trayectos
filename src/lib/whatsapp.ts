@@ -2,9 +2,11 @@ import { tituloPropio } from './texto';
 
 /** Mensaje que se envía al cliente para confirmar la dirección. Se puede cambiar en Ajustes. */
 export const MENSAJE_PREDETERMINADO =
-  'Hola {nombre}, buen día. Tengo {sobres} para entregarle en esta dirección:\n' +
-  '{direccion}\n\n' +
-  '¿Me confirma si la dirección está correcta? Si puede, envíeme su ubicación por WhatsApp para llegar sin problema. ¡Gracias!';
+  'Hola {nombre}, buen día. Te hablamos de Virgin Mobile, te contamos que el día de hoy te entregaremos tu SIM, ' +
+  'esta es la dirección que tenemos: {direccion}. ' +
+  '¿Me confirma si la dirección está correcta?, si no es así, por favor indíqueme la dirección correcta. ' +
+  'Si puede, envíeme su ubicación y alguna indicación en especial ' +
+  'por WhatsApp para llegar sin problema y puedas disfrutar mucho más rápido de nuestros servicios. ¡Gracias!';
 
 export const MARCADORES = ['{nombre}', '{sobres}', '{direccion}'] as const;
 

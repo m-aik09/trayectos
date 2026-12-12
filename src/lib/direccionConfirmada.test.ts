@@ -97,8 +97,7 @@ describe('WhatsApp', () => {
       ciudad: 'ENVIGADO',
     });
     expect(m).toContain('Hola Ana Pérez,');
-    expect(m).toContain('1 sobre ');
-    expect(m).toContain('CALLE 10 # 43A - 20, Envigado');
+    expect(m).toContain('esta es la dirección que tenemos: CALLE 10 # 43A - 20, Envigado. ¿Me confirma');
     expect(m).not.toMatch(/[{}]/);
     expect(armarMensaje('Hola {nombre}, tiene {sobres}.', { nombre: '', sobres: 3, direccion: '', ciudad: '' })).toBe(
       'Hola, tiene 3 sobres.',
