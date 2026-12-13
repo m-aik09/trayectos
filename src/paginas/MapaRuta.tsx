@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, guardarUbicacion } from '../db';
+import { db, guardarOrden, guardarUbicacion } from '../db';
 import Mapa, { type MarcadorMapa } from '../componentes/Mapa';
 import TarjetaParada from '../componentes/TarjetaParada';
 import { esPrecisa } from '../lib/geocodificar';
-import type { Punto } from '../lib/geo';
+import { FACTOR_CALLES, type Punto } from '../lib/geo';
+import { longitudKm, moverDespuesDe } from '../lib/optimizar';
 import { obtenerUbicacionActual } from '../lib/ubicacionActual';
 
 export default function MapaRuta() {
@@ -17,6 +18,9 @@ export default function MapaRuta() {
   );
   const [seleccion, setSeleccion] = useState<number | null>(null);
   const [corrigiendo, setCorrigiendo] = useState(false);
+  /** Modo "Cambiar orden": se toca la parada a mover y luego la que debe ir antes de ella. */
+  const [reordenando, setReordenando] = useState(false);
+  const [aMover, setAMover] = useState<number | null>(null);
   const [miUbicacion, setMiUbicacion] = useState<Punto | null>(null);
   const [aviso, setAviso] = useState('');
 
@@ -31,9 +35,9 @@ export default function MapaRuta() {
           numero,
           clase: `estado-${p.estado}`,
           aproximado: !esPrecisa(p.precision) && p.precision !== 'cruce',
-          seleccionado: p.id === seleccion,
+          seleccionado: p.id === (reordenando ? aMover : seleccion),
         })),
-    [paradas, seleccion],
+    [paradas, seleccion, reordenando, aMover],
   );
   const linea = useMemo(() => {
     const pend = (paradas ?? []).filter((p) => p.estado === 'pendiente' && p.lat != null);
@@ -41,10 +45,53 @@ export default function MapaRuta() {
     return ruta?.origen && puntos.length ? [ruta.origen, ...puntos] : puntos;
   }, [paradas, ruta?.origen]);
 
+  const kmPendientes = linea.length > 1 ? longitudKm(null, linea) * FACTOR_CALLES : 0;
+
   const sinUbicar = (paradas ?? []).filter((p) => p.lat == null).length;
   const aproximadas = (paradas ?? []).filter((p) => p.lat != null && !esPrecisa(p.precision) && p.precision !== 'cruce').length;
   const elegida = paradas?.find((p) => p.id === seleccion);
   const numeroElegida = paradas && elegida ? paradas.indexOf(elegida) + 1 : 0;
+  const paradaAMover = paradas?.find((p) => p.id === aMover);
+  const numeroAMover = paradas && paradaAMover ? paradas.indexOf(paradaAMover) + 1 : 0;
+
+  function alternarReordenar() {
+    setReordenando((v) => !v);
+    setCorrigiendo(false);
+    setSeleccion(null);
+    setAMover(null);
+    setAviso('');
+  }
+
+  /** Pone la parada elegida justo después de `despuesDe` (null = primera de las pendientes). */
+  async function moverA(despuesDe: number | null) {
+    if (!paradas || aMover == null) return;
+    const ids = paradas.map((p) => p.id);
+    let anterior = despuesDe;
+    if (despuesDe == null) {
+      // "Primera" = antes de la primera parada pendiente (las ya atendidas se quedan arriba).
+      const primeraPendiente = paradas.findIndex((p) => p.estado === 'pendiente' && p.id !== aMover);
+      anterior = primeraPendiente > 0 ? paradas[primeraPendiente - 1].id : null;
+      if (anterior === aMover) anterior = primeraPendiente > 1 ? paradas[primeraPendiente - 2].id : null;
+    }
+    const nuevos = moverDespuesDe(ids, aMover, anterior);
+    await guardarOrden(nuevos);
+    const nombre = paradaAMover?.nombre || 'La parada';
+    setAviso(`${nombre} ahora es la ${nuevos.indexOf(aMover) + 1}.`);
+    setAMover(null);
+  }
+
+  function tocarMarcador(id: number) {
+    if (!reordenando) {
+      setSeleccion(id);
+      return;
+    }
+    if (aMover == null || aMover === id) {
+      setAMover(aMover === id ? null : id);
+      setAviso('');
+      return;
+    }
+    void moverA(id);
+  }
 
   async function centrarEnMi() {
     setAviso('');
@@ -75,7 +122,18 @@ export default function MapaRuta() {
       </header>
 
       <div className="mapa-acciones">
-        <button className={`chip${corrigiendo ? ' activo' : ''}`} aria-pressed={corrigiendo} onClick={() => setCorrigiendo((v) => !v)}>
+        <button className={`chip${reordenando ? ' activo' : ''}`} aria-pressed={reordenando} onClick={alternarReordenar}>
+          🔢 {reordenando ? 'Listo' : 'Cambiar orden'}
+        </button>
+        <button
+          className={`chip${corrigiendo ? ' activo' : ''}`}
+          aria-pressed={corrigiendo}
+          onClick={() => {
+            setCorrigiendo((v) => !v);
+            setReordenando(false);
+            setAMover(null);
+          }}
+        >
           ✋ {corrigiendo ? 'Listo' : 'Corregir ubicaciones'}
         </button>
         <button className="chip" onClick={centrarEnMi}>
@@ -85,18 +143,18 @@ export default function MapaRuta() {
           🧭 Organizar
         </Link>
       </div>
-      {(corrigiendo || aviso || sinUbicar > 0 || aproximadas > 0) && (
-        <div className="mapa-avisos pequeno">
-          {corrigiendo && <p>Arrastra un número hasta la puerta correcta del cliente.</p>}
-          {!corrigiendo && aproximadas > 0 && <p>{aproximadas} con ubicación aproximada (borde punteado).</p>}
-          {sinUbicar > 0 && (
-            <p>
-              {sinUbicar} sin ubicar: usa <Link to={`/ruta/${rutaId}/optimizar`}>Organizar</Link> para buscarlas.
-            </p>
-          )}
-          {aviso && <p>{aviso}</p>}
-        </div>
-      )}
+      <div className="mapa-avisos pequeno">
+        {kmPendientes > 0 && <p>Recorrido pendiente: ≈ {kmPendientes.toFixed(1)} km, siguiendo los números.</p>}
+        {reordenando && aMover == null && <p>Toca la parada que quieres mover.</p>}
+        {corrigiendo && <p>Arrastra un número hasta la puerta correcta del cliente.</p>}
+        {!corrigiendo && !reordenando && aproximadas > 0 && <p>{aproximadas} con ubicación aproximada (borde punteado).</p>}
+        {sinUbicar > 0 && (
+          <p>
+            {sinUbicar} sin ubicar: usa <Link to={`/ruta/${rutaId}/optimizar`}>Organizar</Link> para buscarlas.
+          </p>
+        )}
+        {aviso && <p>{aviso}</p>}
+      </div>
 
       <Mapa
         className="mapa-completo"
@@ -105,13 +163,28 @@ export default function MapaRuta() {
         linea={linea}
         arrastrables={corrigiendo}
         alArrastrar={moverMarcador}
-        alTocarMarcador={setSeleccion}
-        alTocarMapa={() => setSeleccion(null)}
+        alTocarMarcador={tocarMarcador}
+        alTocarMapa={() => (reordenando ? setAMover(null) : setSeleccion(null))}
         miUbicacion={miUbicacion}
         encuadre={paradas ? 'listo' : 'cargando'}
       />
 
-      {elegida && (
+      {reordenando && paradaAMover && (
+        <div className="hoja-inferior hoja-mover">
+          <p>
+            <strong>{numeroAMover}.</strong> {paradaAMover.nombre}
+          </p>
+          <p className="pequeno secundario">Toca en el mapa la parada que debe ir justo antes de esta.</p>
+          <button className="boton" onClick={() => void moverA(null)}>
+            ⬆ Ponerla de primera
+          </button>
+          <button className="boton" onClick={() => setAMover(null)}>
+            Cancelar
+          </button>
+        </div>
+      )}
+
+      {!reordenando && elegida && (
         <div className="hoja-inferior">
           <button className="boton-icono hoja-cerrar" aria-label="Cerrar" onClick={() => setSeleccion(null)}>
             ✕
