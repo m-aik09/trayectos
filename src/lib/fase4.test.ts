@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { reconstruirFilas, type TrozoTexto } from './pdfTabla';
-import { filasIAaTabla, interpretarRespuesta, ordenarModelos } from './ia';
+import {
+  cajaContenido,
+  combinarTelefonos,
+  elegirLista,
+  escalaLectura,
+  hayDesacuerdo,
+  filasIAaTabla,
+  interpretarRespuesta,
+  interpretarTelefonos,
+  ordenarModelos,
+  segundosDeEspera,
+} from './ia';
 import { detectarFilaEncabezados, proponerMapeo } from './columnas';
 import { agruparParadas, leerFilas } from './agrupar';
 import { esCelular } from './telefono';
@@ -133,6 +144,59 @@ describe('lectura con IA', () => {
     expect(porNombre['MARIA PRUEBA'].documento).toBe('');
     expect(porNombre['PEDRO PRUEBA'].telefonos).toEqual(['+573005556677']);
     expect(paradas.every((p) => p.telefonos.some(esCelular))).toBe(true);
+  });
+
+  it('la segunda pasada corrige el último dígito de los teléfonos', () => {
+    const fila = (nombre: string, telefono: string) => ({ nombre, documento: '', telefono, ciudad: '', zona: '', direccion: 'X' });
+    const filas = [fila('A', '57300111223'), fila('B', '573002223340'), fila('C', '')];
+    // La franja sin la columna no sirve; la que trae una entrada por fila, sí.
+    const listas = [[], interpretarTelefonos('{"telefonos": ["573001112233", "573002223344", ""]}'), ['5730011', '5730022', '']];
+    expect(elegirLista(filas, listas)).toBe(1);
+    expect(combinarTelefonos(filas, listas[1]).map((f) => f.telefono)).toEqual(['573001112233', '573002223344', '']);
+    // Si no cuadra el número de filas, o la lista trae números cortados, no se toca nada.
+    expect(elegirLista(filas, [['573001112233']])).toBe(-1);
+    expect(combinarTelefonos(filas, ['5730011', '5730022', ''])).toEqual(filas);
+    expect(interpretarTelefonos('no sé')).toEqual([]);
+  });
+
+  it('desempata cuando la primera lectura y la franja no coinciden', () => {
+    const fila = (telefono: string) => ({ nombre: 'A', documento: '', telefono, ciudad: '', zona: '', direccion: 'X' });
+    const filas = [fila('573142151353'), fila('573184396520')];
+    const franja = ['573142151533', '573184396526'];
+    expect(hayDesacuerdo(filas, franja)).toBe(true);
+    expect(hayDesacuerdo(filas, ['573142151353', '573184396520'])).toBe(false);
+    // Gana el número que coincide con la tercera lectura.
+    const desempate = ['573142151353', '573184396526'];
+    expect(combinarTelefonos(filas, franja, desempate).map((f) => f.telefono)).toEqual(['573142151353', '573184396526']);
+    // Sin desempate se queda la franja.
+    expect(combinarTelefonos(filas, franja).map((f) => f.telefono)).toEqual(franja);
+  });
+
+  it('recorta los márgenes en blanco y las barras de una captura', () => {
+    // 100×60 blanco, con "texto" en x 20..79, y 10..29 y una barra negra abajo (y 50..59).
+    const ancho = 100;
+    const alto = 60;
+    const gris = new Uint8ClampedArray(ancho * alto).fill(255);
+    for (let y = 10; y < 30; y += 2) for (let x = 20; x < 80; x += 3) gris[y * ancho + x] = 30;
+    for (let y = 50; y < 60; y++) for (let x = 0; x < ancho; x++) gris[y * ancho + x] = 0;
+    const caja = cajaContenido(gris, ancho, alto)!;
+    expect(caja.x).toBeLessThanOrEqual(20);
+    expect(caja.x + caja.ancho).toBeGreaterThanOrEqual(78);
+    expect(caja.y + caja.alto).toBeLessThan(40);
+    // Una imagen casi llena no se recorta.
+    expect(cajaContenido(new Uint8ClampedArray(ancho * alto).fill(255).map((_, i) => (i % 7 ? 255 : 0)), ancho, alto)).toBeNull();
+  });
+
+  it('agranda las tablas pequeñas sin pasarse de tamaño', () => {
+    expect(escalaLectura(1540, 245)).toBeCloseTo(2.99, 1);
+    expect(escalaLectura(4000, 3000)).toBeLessThan(1);
+  });
+
+  it('calcula cuánto esperar cuando se llena el cupo', () => {
+    expect(segundosDeEspera('Please try again in 6.36s. Need more tokens?', null)).toBe(8);
+    expect(segundosDeEspera('{"retryDelay": "30s"}', null)).toBe(31);
+    expect(segundosDeEspera('', '12')).toBe(13);
+    expect(segundosDeEspera('', null)).toBe(21);
   });
 
   it('pone primero los modelos recomendados', () => {

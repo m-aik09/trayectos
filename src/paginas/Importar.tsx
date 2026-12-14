@@ -48,7 +48,7 @@ export default function Importar() {
   const [cargando, setCargando] = useState(false);
   // Fotos o PDF escaneado: se leen con IA.
   const [imagenes, setImagenes] = useState<{ lista: Blob[]; origen: 'foto' | 'pdf-escaneado' } | null>(null);
-  const [progresoIA, setProgresoIA] = useState<{ hechas: number; total: number } | null>(null);
+  const [progresoIA, setProgresoIA] = useState<{ hechas: number; total: number; aviso?: string } | null>(null);
   const [leidoConIA, setLeidoConIA] = useState(false);
   const cancelarIA = useRef<AbortController | null>(null);
   const configIA = leerConfigIA();
@@ -94,8 +94,13 @@ export default function Importar() {
     const filas: FilaIA[] = [];
     try {
       for (let i = 0; i < imagenes.lista.length; i++) {
-        setProgresoIA({ hechas: i, total: imagenes.lista.length });
-        filas.push(...(await extraerFilasDeImagen(configIA, imagenes.lista[i], control.signal)));
+        const total = imagenes.lista.length;
+        setProgresoIA({ hechas: i, total });
+        filas.push(
+          ...(await extraerFilasDeImagen(configIA, imagenes.lista[i], control.signal, (aviso) =>
+            setProgresoIA({ hechas: i, total, aviso }),
+          )),
+        );
       }
       if (!filas.length) throw new Error('La IA no encontró filas con nombre o dirección en las imágenes');
       mostrarTabla([hojaDesdeFilas('Leído con IA', filasIAaTabla(filas))]);
@@ -244,6 +249,7 @@ export default function Importar() {
                       <p className="secundario">
                         Leyendo imagen {progresoIA.hechas + 1} de {progresoIA.total}…
                       </p>
+                      {progresoIA.aviso && <p className="pequeno secundario">{progresoIA.aviso}</p>}
                       <button className="boton" onClick={() => cancelarIA.current?.abort()}>
                         Cancelar
                       </button>
