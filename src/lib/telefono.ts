@@ -13,16 +13,70 @@ export function normalizarTelefono(valor: unknown): string | null {
   return d; // formato desconocido: se marca tal cual
 }
 
-/** Una celda puede traer varios teléfonos: "300 123 4567 / 310 765 4321". */
+// Número colombiano completo: celular (3XX XXX XXXX) o fijo con indicativo (60X XXX XXXX), con o sin 57.
+const COMPLETO = /^(?:57)?(?:3\d{9}|60\d{8})$/;
+// Fijo local de 7 dígitos (sin indicativo). Lo que empieza por 3, 57 o 60 puede seguir siendo
+// un celular o un número con indicativo, así que no se cierra todavía.
+const FIJO_LOCAL = /^(?!60|57)[24-8]\d{6}$/;
+// Comienzos que todavía pueden completarse con el siguiente grupo de dígitos.
+const INCOMPLETO = /^(?:3\d{0,8}|60\d{0,7}|57|573\d{0,8}|576|5760\d{0,7}|[2-8]\d{0,5})$/;
+
+/**
+ * Una celda puede traer varios teléfonos: "300 123 4567 / 310 765 4321", "3001234567 3107654321",
+ * "300-123-4567-310-765-4321". Se juntan los grupos de dígitos hasta formar un número completo, así
+ * que dos números seguidos no se pegan en uno inválido. Una cédula (10 dígitos que empiezan por 1)
+ * y los restos sueltos (".0", trozos cortos) se descartan.
+ */
 export function separarTelefonos(valor: unknown): string[] {
-  const texto = String(valor ?? '');
-  const trozos = texto.split(/[\/;,|]|\s+y\s+|\s+o\s+/i);
+  const grupos = String(valor ?? '').match(/\d+/g) ?? [];
   const resultado: string[] = [];
-  for (const t of trozos) {
-    const n = normalizarTelefono(t);
-    if (n && n.replace(/\D/g, '').length >= 7 && !resultado.includes(n)) resultado.push(n);
+  const agregar = (d: string) => {
+    let n: string | null = null;
+    if (COMPLETO.test(d)) n = d.length === 12 ? `+${d}` : `+57${d}`;
+    // Formato desconocido (fijo local, número cortado…): se deja tal cual para poder corregirlo.
+    else if (d.length >= 7 && d.length <= 13 && !/^1\d{9}$/.test(d)) n = d;
+    if (n && !resultado.includes(n)) resultado.push(n);
+  };
+  let acumulado = '';
+  for (const g of grupos) {
+    const junto = acumulado + g;
+    if (COMPLETO.test(junto) || FIJO_LOCAL.test(junto)) {
+      agregar(junto);
+      acumulado = '';
+    } else if (INCOMPLETO.test(junto)) {
+      acumulado = junto;
+    } else {
+      // No encaja: lo acumulado es un número aparte y se empieza de nuevo con este grupo.
+      if (acumulado) agregar(acumulado);
+      if (COMPLETO.test(g) || !INCOMPLETO.test(g)) {
+        agregar(g);
+        acumulado = '';
+      } else {
+        acumulado = g;
+      }
+    }
   }
+  if (acumulado) agregar(acumulado);
   return resultado;
+}
+
+/** true si el valor trae al menos un número colombiano completo (celular o fijo con indicativo). */
+export function tieneTelefonoValido(valor: unknown): boolean {
+  return separarTelefonos(valor).some((t) => COMPLETO.test(t.replace(/\D/g, '')));
+}
+
+/**
+ * La IA (y a veces el archivo) confunde la columna de teléfono con la de cédula.
+ * Si el teléfono no trae ningún número válido y la cédula sí, se intercambian.
+ * Si la cédula es el mismo número que el teléfono, se deja vacía.
+ */
+export function repararTelefonoYDocumento(telefono: string, documento: string): { telefono: string; documento: string } {
+  if (!documento) return { telefono, documento };
+  if (!tieneTelefonoValido(telefono) && tieneTelefonoValido(documento)) return { telefono: documento, documento: telefono };
+  const tels = separarTelefonos(telefono);
+  const doc = separarTelefonos(documento);
+  if (doc.length && doc.every((d) => tels.includes(d))) return { telefono, documento: '' };
+  return { telefono, documento };
 }
 
 /** +573009998877 -> "300 999 8877" */

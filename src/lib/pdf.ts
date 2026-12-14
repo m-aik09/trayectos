@@ -52,7 +52,7 @@ export function leerPdf(datos: ArrayBuffer): Promise<PdfLeido> {
 }
 
 /** Convierte cada página en una imagen JPEG (para leer PDFs escaneados con IA). */
-export function paginasComoImagenes(datos: ArrayBuffer, anchoObjetivo = 2000): Promise<Blob[]> {
+export function paginasComoImagenes(datos: ArrayBuffer, anchoObjetivo = 2800): Promise<Blob[]> {
   return conPdf(datos, async (doc) => {
     const imagenes: Blob[] = [];
     for (let n = 1; n <= doc.numPages; n++) {

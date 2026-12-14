@@ -6,6 +6,7 @@ import { extraerFilasDeImagen, filasIAaTabla, leerConfigIA, PROVEEDORES, type Fi
 import { CAMPOS, detectarFilaEncabezados, mapeoVacio, proponerMapeo, type Campo, type Mapeo } from '../lib/columnas';
 import { agruparParadas, leerFilas } from '../lib/agrupar';
 import { extraerNucleo } from '../lib/direccion';
+import { esCelular, formatearTelefono } from '../lib/telefono';
 
 interface Preparacion {
   hojaIdx: number;
@@ -133,6 +134,7 @@ export default function Importar() {
       repetidos: paradas.filter((p) => p.sobres > 1).length,
       sinDireccion: paradas.filter((p) => !p.direccion).length,
       noReconocidas: paradas.filter((p) => p.direccion && !extraerNucleo(p.direccion)).length,
+      sinCelular: prep.mapeo.telefono >= 0 ? paradas.filter((p) => !p.telefonos.some(esCelular)).length : 0,
     };
   }, [hoja, prep, ignorarOcultas]);
 
@@ -356,6 +358,12 @@ export default function Importar() {
                     completo. Están marcadas con ⚠.
                   </p>
                 )}
+                {resultado.sinCelular > 0 && (
+                  <p className="aviso">
+                    {resultado.sinCelular} parada(s) sin celular válido (sin WhatsApp): revisa su teléfono, marcado con
+                    📵. Puedes corregirlo después con ✏️ Editar.
+                  </p>
+                )}
 
                 <ul className="vista-previa">
                   {resultado.paradas.map((p, i) => (
@@ -372,6 +380,13 @@ export default function Importar() {
                           {p.zona}
                           {p.zona !== p.ciudad && p.ciudad ? ` · ${p.ciudad}` : ''} · fila {p.filas.join(', ')}
                         </div>
+                        {prep && prep.mapeo.telefono >= 0 && (
+                          <div className="pequeno secundario">
+                            {!p.telefonos.some(esCelular) && '📵 '}
+                            {p.telefonos.length ? p.telefonos.map(formatearTelefono).join(' / ') : '(sin teléfono)'}
+                            {p.documento ? ` · C.C. ${p.documento}` : ''}
+                          </div>
+                        )}
                       </div>
                     </li>
                   ))}

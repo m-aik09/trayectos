@@ -1,5 +1,5 @@
 import { claveDireccion, consultaWaze } from './direccion';
-import { separarTelefonos } from './telefono';
+import { repararTelefonoYDocumento, separarTelefonos } from './telefono';
 import { normalizarClave } from './texto';
 import type { Mapeo } from './columnas';
 
@@ -46,14 +46,15 @@ export function leerFilas(datos: unknown[][], mapeo: Mapeo, primeraFila: number,
     const nombre = celda(f, mapeo.nombre);
     const direccion = celda(f, mapeo.direccion);
     if (!nombre && !direccion) continue;
+    const { telefono, documento } = repararTelefonoYDocumento(celda(f, mapeo.telefono), celda(f, mapeo.documento));
     resultado.push({
       fila: numerosFila[i],
       nombre,
       direccion,
-      telefono: celda(f, mapeo.telefono),
+      telefono,
       ciudad: celda(f, mapeo.ciudad),
       zona: celda(f, mapeo.zona),
-      documento: celda(f, mapeo.documento),
+      documento,
     });
   }
   return resultado;

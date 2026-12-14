@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
 import { claveDireccion, consultaWaze, enlaceWaze, extraerNucleo } from './direccion';
-import { formatearTelefono, normalizarTelefono, separarTelefonos } from './telefono';
+import { formatearTelefono, normalizarTelefono, repararTelefonoYDocumento, separarTelefonos } from './telefono';
 import { detectarFilaEncabezados, proponerMapeo } from './columnas';
 import { agruparParadas, leerFilas } from './agrupar';
 import { leerLibro } from './archivo';
@@ -50,6 +50,26 @@ describe('teléfonos', () => {
   });
   it('separa varios teléfonos en una celda', () => {
     expect(separarTelefonos('300 123 4567 / 310-765-4321')).toEqual(['+573001234567', '+573107654321']);
+  });
+  it('no pega dos números seguidos en uno inválido', () => {
+    expect(separarTelefonos('3001234567 3107654321')).toEqual(['+573001234567', '+573107654321']);
+    expect(separarTelefonos('300-123-4567-310-765-4321')).toEqual(['+573001234567', '+573107654321']);
+    expect(separarTelefonos('(+57) 300 123 4567')).toEqual(['+573001234567']);
+    expect(separarTelefonos('573001234567 - 604 444 5566')).toEqual(['+573001234567', '+576044445566']);
+  });
+  it('descarta restos y cédulas, y deja los fijos locales', () => {
+    expect(separarTelefonos('3001234567.0')).toEqual(['+573001234567']);
+    expect(separarTelefonos('1036123456')).toEqual([]);
+    expect(separarTelefonos('1036123456 3001234567')).toEqual(['+573001234567']);
+    expect(separarTelefonos('444 55 66')).toEqual(['4445566']);
+    expect(separarTelefonos(573001112233)).toEqual(['+573001112233']);
+  });
+  it('arregla la cédula y el teléfono intercambiados', () => {
+    expect(repararTelefonoYDocumento('1036123456', '3001234567')).toEqual({ telefono: '3001234567', documento: '1036123456' });
+    expect(repararTelefonoYDocumento('', '300 123 4567')).toEqual({ telefono: '300 123 4567', documento: '' });
+    expect(repararTelefonoYDocumento('3001234567', '3001234567')).toEqual({ telefono: '3001234567', documento: '' });
+    expect(repararTelefonoYDocumento('3001234567', '1036123456')).toEqual({ telefono: '3001234567', documento: '1036123456' });
+    expect(repararTelefonoYDocumento('3001234567', '43123456')).toEqual({ telefono: '3001234567', documento: '43123456' });
   });
   it('formatea para mostrar', () => {
     expect(formatearTelefono('+573009998877')).toBe('300 999 8877');

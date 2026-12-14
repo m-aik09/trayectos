@@ -113,6 +113,11 @@ Reglas:
 - Si una celda ocupa dos renglones, únela en un solo texto.
 - Si un dato no existe, usa "".
 - "zona" es el barrio, sector o corregimiento solo si hay una columna para eso.
+- Cada dato sale de SU columna: mira el encabezado de la columna y no tomes el valor de la columna vecina.
+- "documento" es la columna de cédula o identificación (C.I., C.C., Cédula, Documento, NIT, por ejemplo "C.I. destinatario").
+- "telefono" es la columna de teléfono (Teléfono, Tel., Celular, Móvil, por ejemplo "Teléfono dest."). NUNCA pongas la cédula en "telefono" ni el teléfono en "documento".
+- En Colombia un celular tiene 10 dígitos y empieza por 3 (300 123 4567); a veces viene con 57 delante (12 dígitos: 573001234567). Una cédula suele tener de 6 a 10 dígitos y, si tiene 10, empieza por 1.
+- Copia TODOS los dígitos de cada teléfono y de cada cédula, sin cortar ninguno y sin quitar el 57. Si una celda trae varios teléfonos, sepáralos con " / ".
 - Ignora títulos, encabezados, totales, firmas y sellos.
 Responde SOLO con JSON con esta forma:
 {"filas":[{"nombre":"","documento":"","telefono":"","ciudad":"","zona":"","direccion":""}]}`;
@@ -156,13 +161,18 @@ export function filasIAaTabla(filas: FilaIA[]): unknown[][] {
 }
 
 /** Reduce la imagen (las fotos del celular pesan mucho) y la pasa a base64. */
-async function prepararImagen(imagen: Blob, ladoMax = 2200): Promise<string> {
+async function prepararImagen(imagen: Blob, ladoMax = 2800): Promise<string> {
   const bmp = await createImageBitmap(imagen, { imageOrientation: 'from-image' });
-  const escala = Math.min(1, ladoMax / Math.max(bmp.width, bmp.height));
+  // Las capturas de pantalla traen la letra muy pequeña: se agrandan (hasta el doble) para que la IA
+  // distinga bien los dígitos. Las fotos grandes se reducen.
+  const lado = Math.max(bmp.width, bmp.height);
+  const escala = lado < 2400 ? Math.min(2, 2400 / lado) : Math.min(1, ladoMax / lado);
   const lienzo = document.createElement('canvas');
   lienzo.width = Math.round(bmp.width * escala);
   lienzo.height = Math.round(bmp.height * escala);
-  lienzo.getContext('2d')!.drawImage(bmp, 0, 0, lienzo.width, lienzo.height);
+  const ctx = lienzo.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bmp, 0, 0, lienzo.width, lienzo.height);
   bmp.close();
   const url = lienzo.toDataURL('image/jpeg', 0.85);
   return url.slice(url.indexOf(',') + 1);
