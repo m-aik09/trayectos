@@ -3,6 +3,7 @@ import { reconstruirFilas, type TrozoTexto } from './pdfTabla';
 import { filasIAaTabla, interpretarRespuesta, ordenarModelos } from './ia';
 import { detectarFilaEncabezados, proponerMapeo } from './columnas';
 import { agruparParadas, leerFilas } from './agrupar';
+import { esCelular } from './telefono';
 
 /** Arma trozos de texto como los entrega pdf.js: una lista de [texto, x] por renglón. */
 function pagina(renglones: [string, number][][], { y0 = 800, interlineado = 14, pagina: n = 1 } = {}): TrozoTexto[] {
@@ -101,6 +102,37 @@ describe('lectura con IA', () => {
     expect(paradas).toHaveLength(1);
     expect(paradas[0].sobres).toBe(2);
     expect(paradas[0].telefonos).toHaveLength(2);
+  });
+
+  it('recupera los celulares aunque la IA confunda la cédula con el teléfono', () => {
+    // Mismo formato que la hoja real (C.I. destinatario junto a Teléfono dest., celulares con 57), datos inventados.
+    const leidas = interpretarRespuesta(
+      JSON.stringify({
+        filas: [
+          // bien leída
+          { nombre: 'ANA PRUEBA', documento: '71000001', telefono: '573001112233', ciudad: 'MEDELLIN', zona: 'GUAYABAL', direccion: 'CALLE 29 # 52 - 16' },
+          // columnas intercambiadas
+          { nombre: 'LUIS PRUEBA', documento: '573002223344', telefono: '1040000002', ciudad: 'ITAGUI', zona: 'ITAGUI', direccion: 'CALLE 53 # 55A - 67' },
+          // cédula y teléfono en la misma celda
+          { nombre: 'JUAN PRUEBA', documento: '', telefono: '1035000003 573003334455', ciudad: 'SABANETA', zona: 'SABANETA', direccion: 'CALLE 61 # 43A - 290 SUR' },
+          // el teléfono repetido en la cédula y con ".0"
+          { nombre: 'MARIA PRUEBA', documento: '573004445566', telefono: '573004445566.0', ciudad: 'ITAGUI', zona: 'ITAGUI', direccion: 'CALLE 47C # 59 - 34' },
+          // número como dato numérico del JSON
+          { nombre: 'PEDRO PRUEBA', documento: 1238025, telefono: 573005556677, ciudad: 'ITAGUI', zona: 'ITAGUI', direccion: 'CALLE 52 # 46 - 02' },
+        ],
+      }),
+    );
+    const tabla = filasIAaTabla(leidas);
+    const paradas = agruparParadas(leerFilas(tabla, proponerMapeo(tabla[0]), 1, tabla.map((_, i) => i + 1)));
+    const porNombre = Object.fromEntries(paradas.map((p) => [p.nombre, p]));
+    expect(porNombre['ANA PRUEBA'].telefonos).toEqual(['+573001112233']);
+    expect(porNombre['LUIS PRUEBA'].telefonos).toEqual(['+573002223344']);
+    expect(porNombre['LUIS PRUEBA'].documento).toBe('1040000002');
+    expect(porNombre['JUAN PRUEBA'].telefonos).toEqual(['+573003334455']);
+    expect(porNombre['MARIA PRUEBA'].telefonos).toEqual(['+573004445566']);
+    expect(porNombre['MARIA PRUEBA'].documento).toBe('');
+    expect(porNombre['PEDRO PRUEBA'].telefonos).toEqual(['+573005556677']);
+    expect(paradas.every((p) => p.telefonos.some(esCelular))).toBe(true);
   });
 
   it('pone primero los modelos recomendados', () => {
