@@ -89,7 +89,8 @@ export default function OptimizarRuta() {
     if (!propuesta || !origen) return;
     await guardarOrden(propuesta.ids);
     await db.rutas.update(rutaId, { origen, optimizadaEn: Date.now(), respetarZonas: zonas });
-    navegar(`/ruta/${rutaId}?f=pendientes`, { replace: true });
+    // Se abre el mapa con el orden que quedó; ahí se puede cambiar tocando las paradas.
+    navegar(`/ruta/${rutaId}/mapa`, { replace: true });
   }
 
   // Marcadores para el mapa según el paso.

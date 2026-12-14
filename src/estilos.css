@@ -681,6 +681,15 @@ a.parada-cabecera {
   border-radius: 16px 16px 0 0;
   box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.2);
 }
+.hoja-mover {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+}
+.hoja-mover p {
+  margin: 0;
+}
 .hoja-cerrar {
   position: absolute;
   top: 10px;

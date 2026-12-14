@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { extraerNucleo } from './direccion';
 import { enZona, nombreCruce, patronesCruce, puntoDeCruce, tramosDeVia, type ResultadoNominatim } from './geocodificar';
-import { longitudKm, ordenarEntregas, recorridoAbierto } from './optimizar';
+import { longitudKm, moverDespuesDe, ordenarEntregas, recorridoAbierto } from './optimizar';
 import type { Caja } from './geo';
 
 describe('direcciones con "Sur" en el cruce', () => {
@@ -112,5 +112,73 @@ describe('optimización del recorrido', () => {
     ];
     expect(ordenarEntregas(inicio, paradas, true).map((p) => p.id)).toEqual([1, 4, 5, 3, 2]);
     expect(ordenarEntregas(inicio, paradas, false).map((p) => p.id)).toEqual([1, 4, 3, 2, 5]);
+  });
+
+  it('con zonas, la última parada de una zona queda cerca de la siguiente zona', () => {
+    // Antes se ordenaba cada zona sin mirar la siguiente: en Guayabal iba al norte (11),
+    // bajaba al sur (12) y volvía a subir a La América. Ahora sale de Guayabal por el lado de La América.
+    const inicio = { lat: 6.1690233, lng: -75.6179233 };
+    const paradas = [
+      { id: 1, zona: 'BELEN', lat: 6.2035742, lng: -75.601536 },
+      { id: 2, zona: 'BELEN', lat: 6.22014635, lng: -75.59956945 },
+      { id: 3, zona: 'BELEN', lat: 6.2248315, lng: -75.5971985 },
+      { id: 4, zona: 'BELEN', lat: 6.23258525, lng: -75.60611515 },
+      { id: 5, zona: 'BELEN', lat: 6.2316753, lng: -75.5814428 },
+      { id: 11, zona: 'GUAYABAL', lat: 6.2469238, lng: -75.5697112 },
+      { id: 12, zona: 'GUAYABAL', lat: 6.2051212, lng: -75.5820678 },
+      { id: 13, zona: 'LA AMERICA', lat: 6.2514558, lng: -75.5974714 },
+      { id: 14, zona: 'LA AMERICA', lat: 6.270569, lng: -75.5997905 },
+    ];
+    const orden = ordenarEntregas(inicio, paradas, true);
+    const ids = orden.map((p) => p.id);
+    expect(ids.indexOf(12)).toBeLessThan(ids.indexOf(11));
+    expect(ids.indexOf(11) + 1).toBe(ids.indexOf(13));
+    const antes = [1, 2, 3, 4, 5, 11, 12, 13, 14].map((id) => paradas.find((p) => p.id === id)!);
+    expect(longitudKm(inicio, orden)).toBeLessThan(longitudKm(inicio, antes));
+  });
+
+  it('una parada un poco fuera del camino queda en su sitio, sin devueltas', () => {
+    const pts = [
+      { id: 1, lat: 0, lng: 0.01 },
+      { id: 2, lat: 0, lng: 0.02 },
+      { id: 3, lat: 0.004, lng: 0.025 },
+      { id: 4, lat: 0, lng: 0.03 },
+      { id: 5, lat: 0, lng: 0.04 },
+    ];
+    expect(recorridoAbierto(inicio, pts).map((p) => p.id)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('nunca pierde ni repite paradas, y con zonas no parte ninguna zona', () => {
+    let semilla = 7;
+    const azar = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
+    const muchas = Array.from({ length: 60 }, (_, i) => {
+      const z = Math.floor(azar() * 5);
+      return { id: i + 1, zona: `Z${z}`, lat: z * 0.03 + azar() * 0.03, lng: azar() * 0.05 };
+    });
+    for (const zonas of [true, false]) {
+      const orden = ordenarEntregas(inicio, muchas, zonas);
+      expect(new Set(orden.map((p) => p.id)).size).toBe(60);
+      if (zonas) {
+        const vistas = new Set<string>();
+        orden.forEach((p, i) => {
+          if (i > 0 && orden[i - 1].zona === p.zona) return;
+          expect(vistas.has(p.zona)).toBe(false);
+          vistas.add(p.zona);
+        });
+      }
+    }
+  });
+});
+
+describe('cambiar el orden a mano desde el mapa', () => {
+  it('pone la parada justo después de la que se toca', () => {
+    expect(moverDespuesDe([1, 2, 3, 4, 5], 5, 1)).toEqual([1, 5, 2, 3, 4]);
+    expect(moverDespuesDe([1, 2, 3, 4, 5], 1, 4)).toEqual([2, 3, 4, 1, 5]);
+  });
+  it('sin parada anterior, la pone de primera', () => {
+    expect(moverDespuesDe([1, 2, 3], 3, null)).toEqual([3, 1, 2]);
+  });
+  it('si se toca la misma parada, no cambia nada', () => {
+    expect(moverDespuesDe([1, 2, 3], 2, 2)).toEqual([1, 2, 3]);
   });
 });
