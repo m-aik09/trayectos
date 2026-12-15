@@ -226,6 +226,18 @@ export function ordenarEntregas<T extends ParadaRuteable>(
   return resultado;
 }
 
+/** Cambio manual del orden: las dos paradas intercambian sus turnos. */
+export function intercambiar(ids: number[], a: number, b: number): number[] {
+  if (!ids.includes(a) || !ids.includes(b)) return [...ids];
+  return ids.map((x) => (x === a ? b : x === b ? a : x));
+}
+
+/** Cambio manual del orden: pone `id` justo antes de `antesDe`. */
+export function moverAntesDe(ids: number[], id: number, antesDe: number): number[] {
+  if (id === antesDe || !ids.includes(id) || !ids.includes(antesDe)) return [...ids];
+  return ids.flatMap((x) => (x === id ? [] : x === antesDe ? [id, x] : [x]));
+}
+
 /**
  * Cambio manual del orden: pone `id` justo después de `despuesDe`
  * (o de primera si `despuesDe` es null). Devuelve la lista nueva de ids.

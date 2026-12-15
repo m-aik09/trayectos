@@ -44,9 +44,34 @@ export function leerConfigIA(): ConfigIA | null {
   }
 }
 
+/** Una clave por proveedor, para poder comparar Groq y Gemini sin volver a pegarlas. */
+const CLAVE_GUARDADAS = 'trayectos-ia-claves';
+
+function leerGuardadas(): Partial<Record<ProveedorIA, ConfigIA>> {
+  let guardadas: Partial<Record<ProveedorIA, ConfigIA>> = {};
+  try {
+    guardadas = JSON.parse(localStorage.getItem(CLAVE_GUARDADAS) ?? '{}') ?? {};
+  } catch {
+    /* dañado: se empieza de nuevo */
+  }
+  const enUso = leerConfigIA();
+  return enUso ? { ...guardadas, [enUso.proveedor]: enUso } : guardadas;
+}
+
+/** Clave y modelo guardados para un proveedor, aunque no sea el que está en uso. */
+export function leerConfigDe(proveedor: ProveedorIA): ConfigIA | null {
+  return leerGuardadas()[proveedor] ?? null;
+}
+
+/** Pone en uso un proveedor (sin olvidar la clave del otro). Con null borra todas las claves. */
 export function guardarConfigIA(c: ConfigIA | null) {
-  if (c) localStorage.setItem(CLAVE_ALMACEN, JSON.stringify(c));
-  else localStorage.removeItem(CLAVE_ALMACEN);
+  if (c) {
+    localStorage.setItem(CLAVE_GUARDADAS, JSON.stringify({ ...leerGuardadas(), [c.proveedor]: c }));
+    localStorage.setItem(CLAVE_ALMACEN, JSON.stringify(c));
+  } else {
+    localStorage.removeItem(CLAVE_GUARDADAS);
+    localStorage.removeItem(CLAVE_ALMACEN);
+  }
 }
 
 // ---------- Modelos disponibles ----------
@@ -423,6 +448,12 @@ async function pedirIA(
       const s = segundosDeEspera(cuerpo, r.headers.get('retry-after'));
       avisar?.(`Se llenó el cupo gratuito por minuto: sigo en ${s} s…`);
       await esperar(s * 1000, senal);
+      continue;
+    }
+    // Gemini gratuito responde 503 cuando está saturado: suele pasar en unos segundos.
+    if (r.status === 503 && intento < 3) {
+      avisar?.('El servicio de IA está ocupado: reintento en unos segundos…');
+      await esperar(5000 * (intento + 1), senal);
       continue;
     }
     if (!r.ok) throw new Error(await mensajeError(r));

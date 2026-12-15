@@ -1,7 +1,7 @@
 import type { Parada } from '../db';
 import { consultaWaze, enlaceWaze } from '../lib/direccion';
 import { interpretarConfirmada, textoCoordenadas } from '../lib/direccionConfirmada';
-import { esPrecisa } from '../lib/geocodificar';
+import { wazeVaDirecto } from '../lib/geocodificar';
 import { enlaceTelefono, enlaceWhatsApp, esCelular, formatearTelefono } from '../lib/telefono';
 import { armarMensaje, leerPlantilla } from '../lib/whatsapp';
 
@@ -13,6 +13,8 @@ export default function Contacto({ parada: p }: { parada: Parada }) {
   const confirmada = interpretarConfirmada(p.direccionConfirmada);
   const celulares = p.telefonos.filter(esCelular);
   const mensaje = celulares.length ? armarMensaje(leerPlantilla(), p) : '';
+  // Si el cliente confirmó otra dirección, las coordenadas son de esa, no de la del archivo.
+  const directo = wazeVaDirecto(p.precision) && !confirmada;
 
   return (
     <>
@@ -21,14 +23,7 @@ export default function Contacto({ parada: p }: { parada: Parada }) {
       {p.direccion ? (
         <a
           className={confirmada ? 'direccion direccion-archivo' : 'direccion'}
-          // Con ubicación precisa (GPS, corregida o placa exacta) Waze va a las coordenadas;
-          // si no, busca la dirección por texto, que suele acertar más que una esquina aproximada.
-          // Si el cliente confirmó otra dirección, las coordenadas son de esa, no de esta.
-          href={
-            esPrecisa(p.precision) && !confirmada
-              ? enlaceWaze(p.consultaWaze, p.lat, p.lng)
-              : enlaceWaze(p.consultaWaze)
-          }
+          href={directo ? enlaceWaze(p.consultaWaze, p.lat, p.lng) : enlaceWaze(p.consultaWaze)}
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -42,6 +37,18 @@ export default function Contacto({ parada: p }: { parada: Parada }) {
         </a>
       ) : (
         !confirmada && <p className="aviso">Sin dirección</p>
+      )}
+
+      {p.direccion && !confirmada && p.precision === 'cruce' && (
+        <a className="pequeno" href={enlaceWaze(p.consultaWaze)} target="_blank" rel="noopener noreferrer">
+          Waze irá a la esquina más cercana. ¿No es ahí? Buscar por el texto
+        </a>
+      )}
+      {p.direccion && !confirmada && !directo && p.estado === 'pendiente' && (
+        <p className="aviso">
+          ⚠ Sin ubicación segura: Waze la buscará por el texto y puede llevarte lejos. Mira el destino antes de arrancar o
+          confírmala con el cliente.
+        </p>
       )}
 
       {p.direccionesAlternas.length > 0 && (
@@ -102,7 +109,7 @@ function DireccionConfirmada({
     ayuda = 'Abrir el enlace en Maps';
   } else {
     const consulta = consultaWaze(c.texto, p.ciudad);
-    href = esPrecisa(p.precision) ? enlaceWaze(consulta, p.lat, p.lng) : enlaceWaze(consulta);
+    href = wazeVaDirecto(p.precision) ? enlaceWaze(consulta, p.lat, p.lng) : enlaceWaze(consulta);
     titulo = c.texto;
     ayuda = 'Dirección confirmada · Abrir en Waze';
   }

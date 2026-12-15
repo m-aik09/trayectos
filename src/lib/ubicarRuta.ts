@@ -1,7 +1,7 @@
 import { claveUbicacion, db, guardarUbicacion, type Parada } from '../db';
 import { extraerNucleo } from './direccion';
 import { direccionAUbicar } from './direccionConfirmada';
-import { buscarCajaLugar, ubicarDireccion, type Precision } from './geocodificar';
+import { buscarCajaLugar, esAutomatica, ubicarDireccion, type Precision } from './geocodificar';
 import type { Caja, Punto } from './geo';
 import { normalizarClave } from './texto';
 
@@ -23,15 +23,23 @@ async function cajaDe(zona: string, ciudad: string, senal: AbortSignal): Promise
 }
 
 /**
+ * Hasta esta fecha la búsqueda confundía "Calle 10" con "Calle 10 Sur" y no comprobaba la placa: lo que
+ * encontró sola antes se busca otra vez. Lo guardado por una persona (GPS, a mano) se respeta siempre.
+ */
+const BUSQUEDA_CORREGIDA = Date.UTC(2026, 11, 16);
+
+/**
  * Ubica en el mapa las paradas que aún no tienen coordenadas.
  * Primero mira la memoria (direcciones ya encontradas en rutas anteriores) y luego OpenStreetMap.
+ * Con `rebuscar` también vuelve a buscar las que la app ubicó sola (nunca las corregidas, de GPS o del cliente).
  */
 export async function ubicarParadas(
   paradas: Parada[],
   alProgresar: (p: ProgresoUbicacion) => void,
   senal: AbortSignal,
+  rebuscar = false,
 ): Promise<void> {
-  const sinUbicar = paradas.filter((p) => p.lat == null && direccionAUbicar(p));
+  const sinUbicar = paradas.filter((p) => (p.lat == null || (rebuscar && esAutomatica(p.precision))) && direccionAUbicar(p));
   // Una consulta por dirección distinta (el mismo edificio puede tener varios clientes).
   const porClave = new Map<string, Parada[]>();
   for (const p of sinUbicar) {
@@ -50,7 +58,9 @@ export async function ubicarParadas(
     progreso.actual = p.nombre || direccion;
     alProgresar({ ...progreso });
 
-    const memoria = await db.ubicaciones.get(clave);
+    const guardada = await db.ubicaciones.get(clave);
+    const vencida = guardada && esAutomatica(guardada.precision) && (rebuscar || guardada.actualizadaEn < BUSQUEDA_CORREGIDA);
+    const memoria = vencida ? undefined : guardada;
     let punto: Punto | undefined;
     let precision: Precision;
     if (memoria) {
@@ -64,7 +74,11 @@ export async function ubicarParadas(
       precision = r.precision;
     }
 
-    if (punto) {
+    // Al buscar de nuevo, el centro del barrio no reemplaza un punto que ya estaba (puede ser falla de la red).
+    const empeora = p.lat != null && (precision === 'zona' || precision === 'no_encontrada');
+    if (empeora) {
+      /* se deja como estaba */
+    } else if (punto) {
       await guardarUbicacion(p, punto, precision);
     } else {
       await db.paradas.bulkUpdate(grupo.map((g) => ({ key: g.id, changes: { precision } })));

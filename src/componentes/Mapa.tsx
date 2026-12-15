@@ -20,14 +20,22 @@ interface Props {
   /** Recorrido a dibujar (en orden). */
   linea?: Punto[];
   arrastrables?: boolean;
-  alArrastrar?: (id: number, punto: Punto) => void;
+  /** Se soltó un marcador: `sobre` es la parada que quedó debajo, o null si cayó en otro lugar. */
+  alSoltar?: (id: number, punto: Punto, sobre: number | null) => void;
   alTocarMarcador?: (id: number) => void;
   alTocarMapa?: (punto: Punto) => void;
   /** Cambiar este valor vuelve a encuadrar el mapa en los marcadores. */
   encuadre?: string | number;
   miUbicacion?: Punto | null;
+  /** Al cambiar, el mapa se mueve para que el punto se vea por encima del panel de abajo. */
+  mostrar?: Punto | null;
   className?: string;
 }
+
+/** Distancias en pantalla (px): soltar así de cerca de otro número cuenta como soltar encima… */
+const SOBRE_OTRA = 26;
+/** …y moverlo menos que esto es un toque con el dedo tembloroso, no un arrastre. */
+const TOQUE = 10;
 
 const VALLE_DE_ABURRA: L.LatLngTuple = [6.2, -75.58];
 
@@ -71,6 +79,26 @@ export default function Mapa(props: Props) {
       ).addTo(grupo);
     }
 
+    const puestos: { id: number; marcador: L.Marker }[] = [];
+    /** Parada que está debajo de la que se arrastra (la más cercana en pantalla). */
+    const debajoDe = (arrastrado: L.Marker) => {
+      const m = mapa.current!;
+      const aqui = m.latLngToContainerPoint(arrastrado.getLatLng());
+      let mejor: (typeof puestos)[number] | null = null;
+      let menor = SOBRE_OTRA;
+      for (const otro of puestos) {
+        if (otro.marcador === arrastrado) continue;
+        const d = aqui.distanceTo(m.latLngToContainerPoint(otro.marcador.getLatLng()));
+        if (d <= menor) [mejor, menor] = [otro, d];
+      }
+      return mejor;
+    };
+    const resaltar = (destino: L.Marker | null) => {
+      for (const { marcador } of puestos) {
+        marcador.getElement()?.firstElementChild?.classList.toggle('marcador-destino', marcador === destino);
+      }
+    };
+
     for (const mk of props.marcadores) {
       const icono = L.divIcon({
         className: '',
@@ -81,12 +109,22 @@ export default function Mapa(props: Props) {
       const marcador = L.marker([mk.punto.lat, mk.punto.lng], {
         icon: icono,
         draggable: Boolean(props.arrastrables),
+        autoPan: true,
         zIndexOffset: mk.seleccionado ? 1000 : 0,
       }).addTo(grupo);
       marcador.on('click', () => manejadores.current.alTocarMarcador?.(mk.id));
+      puestos.push({ id: mk.id, marcador });
+      marcador.on('drag', () => resaltar(debajoDe(marcador)?.marcador ?? null));
       marcador.on('dragend', () => {
         const ll = marcador.getLatLng();
-        manejadores.current.alArrastrar?.(mk.id, { lat: ll.lat, lng: ll.lng });
+        const sobre = debajoDe(marcador);
+        resaltar(null);
+        // El marcador vuelve a su sitio: solo se mueve de verdad cuando el cambio se confirma.
+        const m = mapa.current!;
+        const movido = m.latLngToContainerPoint(ll).distanceTo(m.latLngToContainerPoint([mk.punto.lat, mk.punto.lng]));
+        marcador.setLatLng([mk.punto.lat, mk.punto.lng]);
+        if (movido < TOQUE) manejadores.current.alTocarMarcador?.(mk.id);
+        else manejadores.current.alSoltar?.(mk.id, { lat: ll.lat, lng: ll.lng }, sobre?.id ?? null);
       });
     }
 
@@ -123,6 +161,17 @@ export default function Mapa(props: Props) {
   useEffect(() => {
     if (props.miUbicacion) mapa.current?.setView([props.miUbicacion.lat, props.miUbicacion.lng], 16);
   }, [props.miUbicacion]);
+
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !props.mostrar) return;
+    const { x: ancho, y: alto } = m.getSize();
+    const aqui = m.latLngToContainerPoint([props.mostrar.lat, props.mostrar.lng]);
+    if (aqui.x > 20 && aqui.x < ancho - 20 && aqui.y > 20 && aqui.y < alto * 0.4) return;
+    const zoom = Math.max(m.getZoom(), 16);
+    const centro = m.project([props.mostrar.lat, props.mostrar.lng], zoom).add([0, alto * 0.3]);
+    m.setView(m.unproject(centro, zoom), zoom);
+  }, [props.mostrar]);
 
   return <div ref={contenedor} className={`mapa ${props.className ?? ''}`} />;
 }

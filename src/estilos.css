@@ -734,6 +734,20 @@ a.parada-cabecera {
   transform: scale(1.3);
   outline: 3px solid #2563eb;
 }
+/* Parada sobre la que se va a soltar la que se arrastra. */
+.marcador-destino {
+  transform: scale(1.35);
+  outline: 4px solid #f59e0b;
+}
+.resultado-lugar {
+  justify-content: flex-start;
+  text-align: left;
+  font-weight: 500;
+}
+.boton-ubicacion {
+  width: 100%;
+  margin-top: 8px;
+}
 .marcador-origen {
   font-size: 24px;
   line-height: 32px;

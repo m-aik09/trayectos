@@ -5,7 +5,7 @@ import { db, guardarOrden, type Parada } from '../db';
 import Mapa, { type MarcadorMapa } from '../componentes/Mapa';
 import { FACTOR_CALLES, type Punto } from '../lib/geo';
 import { direccionAUbicar } from '../lib/direccionConfirmada';
-import { esPrecisa, PRECISIONES, type Precision } from '../lib/geocodificar';
+import { esAutomatica, esPrecisa, PRECISIONES, type Precision } from '../lib/geocodificar';
 import { longitudKm, ordenarEntregas } from '../lib/optimizar';
 import { obtenerUbicacionActual } from '../lib/ubicacionActual';
 import { ubicarParadas, type ProgresoUbicacion } from '../lib/ubicarRuta';
@@ -33,6 +33,7 @@ export default function OptimizarRuta() {
   const [origen, setOrigen] = useState<Punto | null>(null);
   const [eligiendoEnMapa, setEligiendoEnMapa] = useState(false);
   const [respetarZonas, setRespetarZonas] = useState<boolean | null>(null);
+  const [rebuscar, setRebuscar] = useState(false);
   const [buscandoGps, setBuscandoGps] = useState(false);
   const [error, setError] = useState('');
   const [progreso, setProgreso] = useState<ProgresoUbicacion | null>(null);
@@ -41,7 +42,8 @@ export default function OptimizarRuta() {
 
   const zonas = respetarZonas ?? ruta?.respetarZonas ?? true;
   const pendientes = useMemo(() => (paradas ?? []).filter((p) => p.estado === 'pendiente'), [paradas]);
-  const sinUbicar = pendientes.filter((p) => p.lat == null && direccionAUbicar(p)).length;
+  const automaticas = pendientes.filter((p) => p.lat != null && esAutomatica(p.precision)).length;
+  const sinUbicar = pendientes.filter((p) => p.lat == null && direccionAUbicar(p)).length + (rebuscar ? automaticas : 0);
 
   async function usarGps() {
     setError('');
@@ -63,7 +65,7 @@ export default function OptimizarRuta() {
     const control = new AbortController();
     cancelador.current = control;
     try {
-      await ubicarParadas(pendientes, setProgreso, control.signal);
+      await ubicarParadas(pendientes, setProgreso, control.signal, rebuscar);
     } catch (e) {
       if (control.signal.aborted) {
         setPaso('origen');
@@ -176,10 +178,16 @@ export default function OptimizarRuta() {
                 <input type="checkbox" checked={zonas} onChange={(e) => setRespetarZonas(e.target.checked)} />
                 Terminar cada zona antes de pasar a la siguiente
               </label>
+              {automaticas > 0 && (
+                <label className="casilla">
+                  <input type="checkbox" checked={rebuscar} onChange={(e) => setRebuscar(e.target.checked)} />
+                  Volver a buscar las {automaticas} que ubicó la app (no toca las que corregiste)
+                </label>
+              )}
               <p className="pequeno secundario">
                 Se ordenan las {pendientes.length} paradas pendientes; las ya atendidas quedan arriba.
                 {sinUbicar > 0 &&
-                  ` Primero se buscarán ${sinUbicar} dirección(es) en el mapa (≈ ${Math.ceil((sinUbicar * 2.3) / 60)} min la primera vez; luego se recuerdan).`}
+                  ` Primero se buscarán ${sinUbicar} dirección(es) en el mapa (≈ ${Math.ceil((sinUbicar * 3.5) / 60)} min la primera vez; luego se recuerdan).`}
               </p>
               <button className="boton boton-primario boton-grande" disabled={!origen || !pendientes.length} onClick={calcular}>
                 🧭 Calcular la mejor ruta
@@ -243,7 +251,7 @@ export default function OptimizarRuta() {
               </ul>
               {error && <p className="error">{error}</p>}
               <p className="pequeno secundario">
-                Las ubicaciones aproximadas (borde punteado) se pueden corregir arrastrándolas en el mapa de la ruta, o
+                Las ubicaciones aproximadas (borde punteado) se pueden corregir en el mapa de la ruta, arrastrándolas o buscando otra dirección, o
                 con “Estoy en la puerta” al entregar.
               </p>
             </section>

@@ -42,9 +42,12 @@ npm run build    # versión final en dist/
   calle → centro del barrio/municipio. Se recuerda cada dirección encontrada para rutas futuras.
   (Overpass se descartó: sus servidores públicos suelen estar saturados.)
 - Mapa de la ruta (Leaflet + OpenStreetMap) con números por orden, colores por estado,
-  borde punteado si la ubicación es aproximada, y modo "Corregir ubicaciones" arrastrando.
+  borde punteado si la ubicación es aproximada. Arrastrar un número sobre otro cambia el orden (intercambiar,
+  antes o después); soltarlo en otro sitio muestra la dirección real que hay ahí y pide confirmar.
+  También se puede buscar otra dirección o edificio para reemplazar la ubicación.
 - "📍 Estoy en la puerta" en el detalle, y cada foto tomada con la cámara, guardan la ubicación GPS del cliente.
-- Waze usa coordenadas solo cuando la ubicación es precisa (GPS, corregida o placa); si no, busca por texto.
+- Waze va a las coordenadas cuando la ubicación es buena (GPS, cliente, corregida, placa o esquina); si no, busca
+  por texto y la tarjeta avisa que puede equivocarse.
 - Orden manual con ▲▼.
 - `npm run test:vivo` prueba la geocodificación real con esquinas públicas.
 
@@ -53,7 +56,8 @@ npm run build    # versión final en dist/
   por la posición del texto: ignora títulos, une celdas de dos renglones y omite el encabezado repetido en cada página.
 - Fotos de listados (una o varias) y PDF escaneados: se leen con IA de visión gratuita
   (Groq o Google Gemini) usando la clave del usuario, guardada solo en el celular (⚙️ Ajustes).
-  La app lista los modelos disponibles de la cuenta y recomienda uno.
+  La app lista los modelos disponibles de la cuenta y recomienda uno. Se guarda una clave por proveedor:
+  se puede pasar de Groq a Gemini (y volver) sin pegarla otra vez.
 - Lo leído pasa por la misma revisión que un Excel (columnas, agrupación de sobres, vista previa).
 - "✏️ Editar" en el detalle del cliente para corregir nombre, dirección, teléfonos, ciudad, zona o sobres.
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { guardarConfigIA, leerConfigIA, listarModelos, PROVEEDORES, type ProveedorIA } from '../lib/ia';
+import { guardarConfigIA, leerConfigDe, leerConfigIA, listarModelos, PROVEEDORES, type ProveedorIA } from '../lib/ia';
 import { armarMensaje, guardarPlantilla, leerPlantilla, MARCADORES, MENSAJE_PREDETERMINADO } from '../lib/whatsapp';
 
 const EJEMPLO = { nombre: 'ANA PÉREZ', sobres: 2, direccion: 'CALLE 10 # 43A - 20', ciudad: 'ENVIGADO' };
@@ -70,16 +70,20 @@ export default function Ajustes() {
   const info = PROVEEDORES[proveedor];
 
   function cambiarProveedor(p: ProveedorIA) {
+    const guardada = leerConfigDe(p);
     setProveedor(p);
-    setModelos([]);
-    setModelo('');
-    setEstado(null);
-    if (inicial?.proveedor === p) {
-      setClave(inicial.clave);
-      setModelos([inicial.modelo]);
-      setModelo(inicial.modelo);
+    setClave(guardada?.clave ?? '');
+    setModelos(guardada ? [guardada.modelo] : []);
+    setModelo(guardada?.modelo ?? '');
+    if (guardada) {
+      guardarConfigIA(guardada);
+      setEstado({ tipo: 'ok', texto: `✓ Ahora las fotos se leen con ${PROVEEDORES[p].nombre} (${guardada.modelo}).` });
     } else {
-      setClave('');
+      setEstado(
+        inicial
+          ? { tipo: 'info', texto: `Sigues usando ${PROVEEDORES[inicial.proveedor].nombre} hasta que guardes esta clave.` }
+          : null,
+      );
     }
   }
 
@@ -115,7 +119,7 @@ export default function Ajustes() {
     setClave('');
     setModelos([]);
     setModelo('');
-    setEstado({ tipo: 'info', texto: 'Se borró la clave de este celular.' });
+    setEstado({ tipo: 'info', texto: 'Se borraron las claves de este celular.' });
   }
 
   return (
@@ -188,7 +192,7 @@ export default function Ajustes() {
 
           {inicial && (
             <button className="boton" onClick={borrar}>
-              Borrar la clave de este celular
+              Borrar las claves de este celular
             </button>
           )}
         </section>
